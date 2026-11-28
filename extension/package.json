@@ -1,22 +1,27 @@
 {
-    "name": "unreal-angelscript",
-    "displayName": "Unreal Angelscript",
-    "description": "Implements support for unreal-bound angelscript files.",
+    "name": "cscript",
+    "displayName": "CScript",
+    "description": "CScript editor support for Unreal Engine CScript files.",
     "version": "0.0.1",
-    "publisher": "Hazelight",
+    "publisher": "Bazhicc",
     "engines": {
         "vscode": "^1.65.0"
     },
     "dependencies": {
-        "@types/node": "^25.2.3",
         "await-notify": "^1.0.1",
         "esbuild": "^0.27.3",
         "vscode-debugadapter": "1.51.0",
         "vscode-languageclient": "^8.1.0"
     },
     "devDependencies": {
+        "@types/node": "22.20.7",
         "@types/vscode": "^1.65.0",
-        "typescript": "^4.5.5",
+        "typescript": "5.9.3",
         "vscode-test": "^1.3.0"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "prebuild": "npm run typecheck",
+        "build": "node esbuild.js"
     }
 }

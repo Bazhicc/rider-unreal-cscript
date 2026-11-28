@@ -1,5 +1,7 @@
 # Rider .29：修复格式化字符串的表达式解析
 
+> 命名说明：本文的项目说明已统一为 CScript。带哈希的历史安装包、历史日志中的路径、第三方来源及 UE 实际接口名称保留当时原名；当前构建包为 `build/distributions/CScript-<version>.zip`。
+
 2026-10-12。用户的 `FormatStringReturn` 在格式化字符串中调用 `RecordFormatOrder`、`ThrowFormatOrder`，并使用带括号的三元表达式和 `:04d` 格式说明。词法器此前仅检查花括号深度，把三元表达式及命名参数里的冒号提前识别为格式说明起点，后续代码被吞入格式文本。整段表达式解析回退后，还会在前面的函数名处报出“期待 IDENTIFIER，却得到 RecordFormatOrder”的连锁错误。
 
 Kotlin 词法器现在同时跟踪插值内的括号、下标和顶层三元表达式，先保留表达式里的普通冒号，再识别尾部格式说明；每次开始插值和重新启动词法器时重置相关上下文。保留完整表达式 PSI，无需修改用户代码或隐藏解析错误。
@@ -30,7 +32,7 @@ Kotlin 词法器现在同时跟踪插值内的括号、下标和顶层三元表�
 
 实机引用查询暴露出另一处 LSP 错误：`Maximum call stack size exceeded`。离线复现定位到 `Tests.AtocBackendPerf` 的 `for` 初始化语句，源码回退通过 `Object.values` 遍历语法树时进入语义注解的父级循环。现限定为带类型和位置的语法节点，并记录已访问节点，跳过共享或循环链接；没有通过吞掉异常或排除该文件来隐藏失败。
 
-LSP stdio 回归加入含未知原生类型的 `for (uint Index = 0; Index < uint(256); ++Index)`，在 UE 类型库未到达时请求全工作区原生引用，检查其他文件/语句的 `GetActorLocation` 引用仍能返回。用户要求由其继续测试后，停止 Rider 界面操作及重启；`.27` 交付安装包，未替换正在使用的 `.26`。原生结果在真实搜索列表中的 AS 文件映射与展示仍待用户验收。
+LSP stdio 回归加入含未知原生类型的 `for (uint Index = 0; Index < uint(256); ++Index)`，在 UE 类型库未到达时请求全工作区原生引用，检查其他文件/语句的 `GetActorLocation` 引用仍能返回。用户要求由其继续测试后，停止 Rider 界面操作及重启；`.27` 交付安装包，未替换正在使用的 `.26`。原生结果在真实搜索列表中的 CScript 文件映射与展示仍待用户验收。
 
 最终验证：`check buildPlugin verifyPluginStructure verifyPlugin` 通过，127 项 JVM 测试、8 项 LSP 测试及后端专项验证通过；Rider `RD-261.27258.81` 为 Compatible，弃用/实验 API 提示 54/13 项。包内 353 个 JVM 实现类全部来自 Kotlin，0 Java；后端 DLL 与构建一致。安装包 `build/distributions/UnrealAngelscript-1.9.4-rider.27.zip`，SHA256 `4204d9354b4a5084c3fae09a46b71dd5bf16efac9f50514fde9f18325f8a6a3c`，内嵌 LSP SHA256 `e72dbabb668fda32315d948d2727d73b9ea11d80eadd3ffc3642812c214e2788`。记录：`build/rider-hang-27-final.log`、`build/rider-hang-27-lsp.log`、`build/rider-hang-27-package-audit.json`。只保留 `.25`、`.26`、`.27` 安装包与配套 JAR，测试记录保留。
 
@@ -52,23 +54,23 @@ LSP stdio 回归加入含未知原生类型的 `for (uint Index = 0; Index < uin
 
 # Rider .24：缓存 C++ 导航并接入原生 C++ 用法搜索
 
-2026-10-11，插件版本 `1.9.4-rider.24`。本次处理 AS → C++ 重复导航时反复查询索引、展开宏和解析绑定的开销，并为 C++ 原生 Find Usages/Show Usages 增加 AS 语义引用。
+2026-10-11，插件版本 `1.9.4-rider.24`。本次处理 CScript → C++ 重复导航时反复查询索引、展开宏和解析绑定的开销，并为 C++ 原生 Find Usages/Show Usages 增加 CScript 语义引用。
 
-导航按工程保存一代有容量上限的缓存，包括头文件和词索引候选、带原始位置的预处理源码视图、绑定解析、最终目标及缺失结果。多个成员查询复用同一份源码视图，重复查询直接复用目标；耗时读取和解析放在缓存锁外。C++ 未保存编辑、包含片段修改、VFS 增删/重命名、工程根目录变化及索引重建会替换缓存。旧一代查询不会向新一代发布结果。内嵌语言服务器用一次 `angelscript/navigation` 请求返回脚本定义或原生符号；旧的自定义服务器保留原协议回退。
+导航按工程保存一代有容量上限的缓存，包括头文件和词索引候选、带原始位置的预处理源码视图、绑定解析、最终目标及缺失结果。多个成员查询复用同一份源码视图，重复查询直接复用目标；耗时读取和解析放在缓存锁外。C++ 未保存编辑、包含片段修改、VFS 增删/重命名、工程根目录变化及索引重建会替换缓存。旧一代查询不会向新一代发布结果。内嵌语言服务器用一次 `cscript/navigation` 请求返回脚本定义或原生符号；旧的自定义服务器保留原协议回退。
 
-C++ 搜索扩展通过小型 C# ReSharper 后端接入 Rider 原生搜索阶段，不增加另一套动作或目标选择框。后端发送 C++ 声明文件、名称偏移及 UTF-16 行列位置；Kotlin 复用导航解析器，把 AS 语义引用重新解析到实际 C++ 声明，再以文件和位置核对目标。反向绑定索引发现 AS 别名，不逐一读取引擎中所有 `Add`/`Remove` 等同名调用。注册头文件的调用者通过 include 词索引发现，包含链有深度上限。明确的原生重载参数来自 UE 类型库及 `METHODPR`/`FUNCPR` 绑定原型，保留无法精确判断的候选。AS 引用按模块的语义数据和当前文档缓存；未保存编辑及类型库刷新后重建。查询期间源码变化会请求重试，避免交付已知过期位置。
+C++ 搜索扩展通过小型 C# ReSharper 后端接入 Rider 原生搜索阶段，不增加另一套动作或目标选择框。后端发送 C++ 声明文件、名称偏移及 UTF-16 行列位置；Kotlin 复用导航解析器，把 CScript 语义引用重新解析到实际 C++ 声明，再以文件和位置核对目标。反向绑定索引发现 CScript 别名，不逐一读取引擎中所有 `Add`/`Remove` 等同名调用。注册头文件的调用者通过 include 词索引发现，包含链有深度上限。明确的原生重载参数来自 UE 类型库及 `METHODPR`/`FUNCPR` 绑定原型，保留无法精确判断的候选。CScript 引用按模块的语义数据和当前文档缓存；未保存编辑及类型库刷新后重建。查询期间源码变化会请求重试，避免交付已知过期位置。
 
 原生搜索结果使用标准 `FindResultText`，遵守用户选择的搜索范围并去重。两端以 UTF-16 行列转换位置，避免前端 LF 与后端 CRLF 偏移不同；再次检查当前位置文本。桥接仅监听本机 `127.0.0.1`，使用工程随机令牌，接口文件位于忽略的 `.idea/angelscript-native-bridge.json`。前端仍全部使用 Kotlin，后端只有本工程 DLL；无 Java 源码或生成步骤。`.24` 安装后须重启 Rider。
 
 新增 6 项 JVM 回归覆盖重复导航无新增读取、不同成员复用、缺失目标与 include 宏更新、缓存容量、绑定别名/重载对应的实际声明，以及 Kotlin HTTP 服务与真实 C# 客户端的通信。使用 UE 5.8 的 `Vector.h`/`MathFwd.h` 做解析样本，本次 `FVector.X` 冷查询约 46.6 ms，100 次命中缓存平均约 0.0009 ms，命中期间没有新增源码读取或词索引查询。该样本使用文件集合构建解析器，**不含真实 Rider 的索引、LSP 和界面开销，不能当作端到端跳转耗时或承诺**。
 
-后端测试使用已安装 Rider 的真实搜索接口和结果类型，替代项目文件/文档数据，验证两阶段搜索、保留其他原生搜索器、范围过滤、重复结果、中文/emoji/CRLF 位置及声明身份。LSP stdio 回归覆盖合并导航请求、UE 别名引用、未保存新增调用、排除同名 AS 函数及注释/字符串、源码回退，并验证类型库刷新使原生引用缓存更新。
+后端测试使用已安装 Rider 的真实搜索接口和结果类型，替代项目文件/文档数据，验证两阶段搜索、保留其他原生搜索器、范围过滤、重复结果、中文/emoji/CRLF 位置及声明身份。LSP stdio 回归覆盖合并导航请求、UE 别名引用、未保存新增调用、排除同名 CScript 函数及注释/字符串、源码回退，并验证类型库刷新使原生引用缓存更新。
 
 验证：`check buildPlugin verifyPluginStructure verifyPlugin` 通过；使用 UE 5.8 源码通过 122 项 JVM 测试，0 失败、0 错误、0 跳过；8 项 LSP 测试及后端专项验证通过。最新增补的 LSP/后端用例另行运行通过。Rider `RD-261.27258.81` 为 Compatible，弃用/实验 API 提示为 55/13 项。包内 353 个 JVM 插件类全部来自 Kotlin，0 Java 实现；`UnrealAngelscript/dotnet/ReSharperPlugin.UnrealAngelscript.dll` 与构建 DLL 一致，没有打入 SDK 或测试 DLL，内嵌 LSP 与当前构建文件一致。
 
 安装包：`build/distributions/UnrealAngelscript-1.9.4-rider.24.zip`，SHA256 `72e1905b256237958d73230bc58c2634f927caebb565d9984d711fb3ad1f9edb`。记录：`build/native-final-2.log`、`build/native-latest-tests.log`、`build/native-tests.json` 和 `build/native-package-audit.json`。按保留规则仅保留 `.22`、`.23`、`.24` 安装包及配套 JAR，测试记录保留。
 
-边界：本次未操作主 Rider 或启动真实 UE。原生 C++ → AS 搜索的真实界面、AS 文件在后端项目模型中的映射和结果展示尚未验收；AS 文件须是当前工程的原生搜索源文件，只有独立 Script 目录时无法提供 C++ 目标身份。字符串反射调用不视为直接函数引用。本功能复用有限 C++ 源码解析，不能保证所有外部宏配置和未知重载都只有唯一目标，也未扩展为跨语言自动重命名。
+边界：本次未操作主 Rider 或启动真实 UE。原生 C++ → CScript 搜索的真实界面、CScript 文件在后端项目模型中的映射和结果展示尚未验收；CScript 文件须是当前工程的原生搜索源文件，只有独立 Script 目录时无法提供 C++ 目标身份。字符串反射调用不视为直接函数引用。本功能复用有限 C++ 源码解析，不能保证所有外部宏配置和未知重载都只有唯一目标，也未扩展为跨语言自动重命名。
 
 # Rider .23：移除 Find Usages 的重复目标选择
 
@@ -98,9 +100,9 @@ C++ 搜索扩展通过小型 C# ReSharper 后端接入 Rider 原生搜索阶段�
 
 # Rider .21：修复多目标跳转弹窗断言
 
-2026-10-11，插件版本 `1.9.4-rider.21`。此前路径提示改造将 `AngelscriptCppSourceTarget`（继承 PSI）直接传入 `createPopupChooserBuilder`，违反 Rider 的弹窗模型约束，实际导航到多个目标时触发 `Do not use PsiElement for popup model. See PsiTargetNavigator`。C++ 候选和脚本函数重载共用此入口，均受影响。
+2026-10-11，插件版本 `1.9.4-rider.21`。此前路径提示改造将 `CScriptCppSourceTarget`（继承 PSI）直接传入 `createPopupChooserBuilder`，违反 Rider 的弹窗模型约束，实际导航到多个目标时触发 `Do not use PsiElement for popup model. See PsiTargetNavigator`。C++ 候选和脚本函数重载共用此入口，均受影响。
 
-弹窗现在使用独立的 `AngelscriptNavigationItem`，只保存签名、路径提示、项目、虚拟文件和原始源码偏移，不持有 PSI 或捕获 PSI 的回调。选中后通过 `OpenFileDescriptor` 导航，跳过已关闭项目或失效文件。完整签名、文件名/行号、完整路径 tooltip、筛选和单一目标直接跳转的行为保留，源码解析和候选排序没有改变。
+弹窗现在使用独立的 `CScriptNavigationItem`，只保存签名、路径提示、项目、虚拟文件和原始源码偏移，不持有 PSI 或捕获 PSI 的回调。选中后通过 `OpenFileDescriptor` 导航，跳过已关闭项目或失效文件。完整签名、文件名/行号、完整路径 tooltip、筛选和单一目标直接跳转的行为保留，源码解析和候选排序没有改变。
 
 新增两项回归直接调用本机 Rider 的 `PopupFactoryImpl` 创建候选列表，覆盖 C++ 候选和脚本函数重载。平台在单元测试模式下会跳过该断言，因此测试显式检查真实列表的每个模型均不是 PSI；同时检查显示文本、tooltip、目标文件和偏移。修复前两项测试均因 PSI 模型违规失败，记录为 `build/popup-model-red.log` 和 `build/popup-model-red-tests.xml`。
 
@@ -116,7 +118,7 @@ C++ 搜索扩展通过小型 C# ReSharper 后端接入 Rider 原生搜索阶段�
 
 函数或局部块中的类型和别名不再当成全局声明。嵌套模板类型去除参数时保留后面的限定路径，如 `FOuter<int>::FInner`。绑定中相对限定的 C++ 所属类型从绑定声明的实际命名空间查找。候选标签包含实际声明类型的完整限定名称，路径悬停提示保持不变。规则不包含容器名称特例，也没有屏蔽 uLang；显式的 `uLang::TMap` 等名称仍可进入其合法实现。
 
-新增 10 项 JVM 回归，覆盖同名命名空间/类内别名、函数局部声明、相对与全局限定别名、嵌套模板、继承作用域及遮蔽、多继承别名、循环，以及绑定所属命名空间。真实引擎容器回归纳入 uLang 同名头文件，分别检查公开类型、缺少绑定源码的成员回退和已有的绑定实现。修复前定向测试复现 7 处失败。只读探针对 33 个实际 UE 5.8 头文件/实现片段的 16 种类型、三个容器成员回退和三个绑定调用确认：全局容器指向 Core，绑定调用指向 AngelScript 注册的实现，合法数学别名与其他常用类型仍可解析。
+新增 10 项 JVM 回归，覆盖同名命名空间/类内别名、函数局部声明、相对与全局限定别名、嵌套模板、继承作用域及遮蔽、多继承别名、循环，以及绑定所属命名空间。真实引擎容器回归纳入 uLang 同名头文件，分别检查公开类型、缺少绑定源码的成员回退和已有的绑定实现。修复前定向测试复现 7 处失败。只读探针对 33 个实际 UE 5.8 头文件/实现片段的 16 种类型、三个容器成员回退和三个绑定调用确认：全局容器指向 Core，绑定调用指向 CScript 注册的实现，合法数学别名与其他常用类型仍可解析。
 
 验证：UE 5.8 和 UE 5.4 分别通过 103 项 JVM 回归，0 失败、0 跳过；8 项 LSP 测试通过。`check buildPlugin verifyPluginStructure verifyPlugin` 通过，最终安装包在 Rider `RD-261.27258.81` 为 Compatible，既有弃用/实验 API 提示仍为 50/13 项。最终包的 328 个插件实现类全部来自 Kotlin，0 Java 源码/实现类，内嵌服务器与当前构建文件的 SHA256 一致。
 
@@ -146,7 +148,7 @@ Kotlin 源码视图增加有限预处理：展开当前文件及直接包含头�
 
 2026-10-11，插件版本 `1.9.4-rider.18`。
 
-Kotlin PSI 在表达式中按最长匹配识别相邻的 `>>>` 和 `^^`，保留单独的 `>` token，使三层嵌套泛型仍能正常闭合；`^^` 进入相等表达式层级，位于 `&&`、`||` 之前。优先级依据 [AngelScript 语言说明](https://www.angelcode.com/angelscript/sdk/docs/manual/doc_operator_precedence.html)。调试表达式提取器也保留完整的两个运算符。
+Kotlin PSI 在表达式中按最长匹配识别相邻的 `>>>` 和 `^^`，保留单独的 `>` token，使三层嵌套泛型仍能正常闭合；`^^` 进入相等表达式层级，位于 `&&`、`||` 之前。优先级依据 [上游语言说明](https://www.angelcode.com/angelscript/sdk/docs/manual/doc_operator_precedence.html)。调试表达式提取器也保留完整的两个运算符。
 
 内嵌 LSP 的 PEG 语法补充 `>>>` 和 `^^`，避免把 `>>>` 拆成 `>>` 和 `>`、把 `^^` 拆成两个按位异或；布尔异或的结果类型为 bool。修改语法源文件后重新生成随插件交付的 PEG 解析器。
 
@@ -253,14 +255,14 @@ LSP 现在传递接收者的声明类型及源码操作链；Kotlin 从当前索
 ## 修复内容
 
 - 类型查找只接受实际定义，排除模板参数、前置声明、friend 和类型使用；支持 `alignas`、C++ 属性与 API 宏。`TMap`/`TSet` 优先跳到公开模板定义。
-- 方法先按 AngelScript 注册定位真实实现；没有匹配绑定时沿 C++ 基类查找。避免把脚本 `TMap.Add`、`TSet.Add` 直接当成同名 C++ 模板重载。UE 提供的原生别名继续优先使用。
+- 方法先按 CScript 注册定位真实实现；没有匹配绑定时沿 C++ 基类查找。避免把脚本 `TMap.Add`、`TSet.Add` 直接当成同名 C++ 模板重载。UE 提供的原生别名继续优先使用。
 - 共用绑定辅助函数中的 `FAngelscriptBinds&` 参数会继承调用处的类型，可继续传递到下一层辅助函数；修复软对象指针等批量注册的方法遗漏。
 - 多个原生或脚本函数目标显示签名、声明所属类型、文件路径及行号；单个脚本目标保留原始 PSI。
 - 先求所属类型与绑定 API 的文件索引交集，再读取源码，避免解析大量仅使用 `TMap`/`TArray` 的文件。绑定缓存继续按文件修改时间失效。
 
 ## 回归范围
 
-`AngelscriptNativeSourceResolverTest` 直接使用与 Rider 相同的解析链，验证最终文件、偏移和候选签名。真实 UE 5.4.4 源码以只读方式提供给测试，包含：
+`CScriptNativeSourceResolverTest` 直接使用与 Rider 相同的解析链，验证最终文件、偏移和候选签名。真实 UE 5.4.4 源码以只读方式提供给测试，包含：
 
 - `TMap`、`TSet` 类型和实际绑定文件中的全部方法，以及 Map/Set 迭代器；无绑定源码时，`TMap.Add` 沿两层基类找到八个独立 C++ 重载。
 - `TArray`、数组迭代器、`TOptional` 的注册方法；`TSoftObjectPtr`/`TSoftClassPtr` 共用辅助函数中的方法。
@@ -338,7 +340,7 @@ stdio LSP 测试覆盖未加载 UE 类型库和已加载模拟类型库两种状
 安装包 `build/distributions/UnrealAngelscript-1.9.4-rider.9.zip`，SHA256：`310b1b5b82c61aa7db45104a9dbf6a097cb69c9c3ed09307a8d6354c205a41dc`。
 日志：`build/native-navigation-final.log`、`build/native-navigation-lsp.log`、`build/native-navigation-rider.log`、`build/native-navigation-mock.jsonl`、`build/native-navigation-package-audit.json`。
 
-使用条件：函数须已暴露给 AngelScript，UE 类型库已刷新，Rider 已索引工程/引擎头文件及手工绑定源码。真实 UE 进程和源码访问器的端到端联调继续暂缓。
+使用条件：函数须已暴露给 CScript，UE 类型库已刷新，Rider 已索引工程/引擎头文件及手工绑定源码。真实 UE 进程和源码访问器的端到端联调继续暂缓。
 
 # Rider .8：UE/C++ 声明跳转记录
 
@@ -347,7 +349,7 @@ stdio LSP 测试覆盖未加载 UE 类型库和已加载模拟类型库两种状
 此前 Ctrl+B 仅请求 `textDocument/definition`，官方语言服务器的该接口只返回脚本位置。
 UE 导航位于 `textDocument/implementation`；原有可选头文件搜索默认关闭，只识别函数、类型和枚举，缺少普通字段。
 
-现在脚本定义仍优先。没有脚本目标时，Bundled 语言服务器通过无副作用的 `angelscript/cppSymbol` 请求返回原生符号的声明类型、种类及 C++ 绑定名。
+现在脚本定义仍优先。没有脚本目标时，Bundled 语言服务器通过无副作用的 `cscript/cppSymbol` 请求返回原生符号的声明类型、种类及 C++ 绑定名。
 Kotlin 导航器使用包含引擎库的索引范围查找头文件，在所属类型范围内定位声明，避免同名成员相互干扰。
 继承成员使用实际声明类型；存在 `unrealname` 时优先使用绑定名，例如 `GetActorLocation` 对应 `K2_GetActorLocation`。
 读取 UE5 `MathFwd.h` 的类型别名后，可以定位 `FVector` 的 `TVector<double>` 声明和匿名结构/联合体中的 `X` 字段。
@@ -367,7 +369,7 @@ Kotlin 导航器使用包含引擎库的索引范围查找头文件，在所属�
 
 在独立 Rider 沙箱中打开 `build/rider-goto-fixture`，使用模拟 UE 类型数据库及隔离的测试头文件，实际执行 Ctrl+B：
 
-| AngelScript 位置 | 实际结果 |
+| CScript 位置 | 实际结果 |
 | --- | --- |
 | `AActor` 类型 | `Actor.h` 第 1 行类声明 |
 | `FVector` 类型 | `Vector.h` 第 3 行 `TVector` 声明 |
@@ -382,8 +384,8 @@ Kotlin 导航器使用包含引擎库的索引范围查找头文件，在所属�
 
 ## 使用条件
 
-1. 安装 `.8`，在 `Settings > Tools > AngelScript` 使用 Bundled 语言服务器。
-2. 打开带 AngelScript 的 UE，让语言服务状态显示 UE types loaded。
+1. 安装 `.8`，在 `Settings > Tools > CScript` 使用 Bundled 语言服务器。
+2. 打开带 CScript 的 UE，让语言服务状态显示 UE types loaded。
 3. 在 Rider 打开 UE 工程并完成引擎/项目头文件索引；仅打开 Script 文件夹通常没有引擎源码索引。
 4. 使用 Navigate > Declaration or Usages，IntelliJ 键位默认 Ctrl+B；语义导航不需要打开 Experimental 头文件正则搜索开关。
 5. 使用 UE 导航兜底时，将 UE 的源码编辑器设置为 Rider。

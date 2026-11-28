@@ -1,9 +1,9 @@
 {
-    "name": "ue-angelscript-ls",
-    "description": "",
+    "name": "cscript-ls",
+    "description": "CScript language server for Unreal Engine CScript projects.",
     "version": "0.1.0",
     "bin": {
-        "ue-angelscript-ls": "dist/server.js"
+        "cscript-ls": "dist/server.js"
     },
     "author": "Hazelight",
     "license": "MIT",
@@ -12,7 +12,7 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/Hazelight/vscode-unreal-angelscript"
+        "url": "https://github.com/Bazhicc/rider-unreal-cscript"
     },
     "dependencies": {
         "@types/glob": "^7.1.3",
@@ -24,14 +24,17 @@
         "vscode-uri": "^3.0.3"
     },
     "devDependencies": {
+        "@types/node": "22.20.7",
         "@types/vscode": "^1.65.0",
         "peggy": "5.1.0",
-        "typescript": "^4.5.5",
+        "typescript": "5.9.3",
         "vscode-test": "^1.3.0"
     },
     "scripts": {
+        "typecheck": "tsc --noEmit",
+        "prebuild": "npm run typecheck",
         "build": "node esbuild.js",
-        "generate:grammar": "peggy pegjs/angelscript.pegjs --output pegjs/angelscript.js --allowed-start-rules start,start_global,start_class,start_enum",
+        "generate:grammar": "peggy pegjs/cscript.pegjs --output pegjs/cscript.js --allowed-start-rules start,start_global,start_class,start_enum",
         "test": "npm run build && node --test test/*.test.cjs",
         "prepare": "npm run build"
     }

@@ -1,5 +1,5 @@
 import * as typedb from './database';
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 
 import { Range, Position, Location, SemanticTokens, SemanticTokensBuilder, SemanticTokensDelta } from "vscode-languageserver";
 
@@ -17,7 +17,7 @@ for (let i = 0, Count = SemanticTypeList.length; i < Count; ++i)
     SemanticTypes[SemanticTypeList[i]] = i;
 
 let PrevTokens : SemanticTokens = null;
-export function HighlightSymbols(asmodule : scriptfiles.ASModule) : SemanticTokens
+export function HighlightSymbols(asmodule : scriptfiles.CScriptModule) : SemanticTokens
 {
     let builder = new SemanticTokensBuilder();
     BuildSymbols(asmodule, builder);
@@ -27,7 +27,7 @@ export function HighlightSymbols(asmodule : scriptfiles.ASModule) : SemanticToke
     return tokens;
 }
 
-export function HighlightSymbolsDelta(asmodule : scriptfiles.ASModule, previousId : string = null) : SemanticTokens | SemanticTokensDelta
+export function HighlightSymbolsDelta(asmodule : scriptfiles.CScriptModule, previousId : string = null) : SemanticTokens | SemanticTokensDelta
 {
     let builder = new SemanticTokensBuilder();
     BuildSymbols(asmodule, builder);
@@ -67,7 +67,7 @@ export function HighlightSymbolsDelta(asmodule : scriptfiles.ASModule, previousI
     return newTokens;
 }
 
-function BuildSymbols(asmodule : scriptfiles.ASModule, builder : SemanticTokensBuilder)
+function BuildSymbols(asmodule : scriptfiles.CScriptModule, builder : SemanticTokensBuilder)
 {
     for (let symbol of asmodule.semanticSymbols)
     {
@@ -78,14 +78,14 @@ function BuildSymbols(asmodule : scriptfiles.ASModule, builder : SemanticTokensB
         let length = symbol.end - symbol.start;
 
         let type = -1;
-        if (symbol.type == scriptfiles.ASSymbolType.Typename
-            || symbol.type == scriptfiles.ASSymbolType.Namespace)
+        if (symbol.type == scriptfiles.CScriptSymbolType.Typename
+            || symbol.type == scriptfiles.CScriptSymbolType.Namespace)
         {
             let symName = symbol.symbol_name;
             let classification = typedb.DBTypeClassification.Other;
             let isEnum = false;
 
-            if (symbol.type == scriptfiles.ASSymbolType.Typename)
+            if (symbol.type == scriptfiles.CScriptSymbolType.Typename)
             {
                 let dbtype = typedb.GetTypeByName(symbol.symbol_name);
                 if (dbtype)
@@ -94,7 +94,7 @@ function BuildSymbols(asmodule : scriptfiles.ASModule, builder : SemanticTokensB
                     isEnum = dbtype.isEnum;
                 }
             }
-            else if (symbol.type == scriptfiles.ASSymbolType.Namespace)
+            else if (symbol.type == scriptfiles.CScriptSymbolType.Namespace)
             {
                 let namespace = typedb.LookupNamespace(null, symbol.symbol_name);
                 if (namespace)
@@ -136,7 +136,7 @@ function BuildSymbols(asmodule : scriptfiles.ASModule, builder : SemanticTokensB
                 break;
                 case typedb.DBTypeClassification.Other:
                 default:
-                    if (symbol.type == scriptfiles.ASSymbolType.Namespace)
+                    if (symbol.type == scriptfiles.CScriptSymbolType.Namespace)
                         type = SemanticTypes.namespace;
                     else
                         type = SemanticTypes.typename;
@@ -145,42 +145,42 @@ function BuildSymbols(asmodule : scriptfiles.ASModule, builder : SemanticTokensB
         }
         else switch (symbol.type)
         {
-            case scriptfiles.ASSymbolType.UnknownError:
+            case scriptfiles.CScriptSymbolType.UnknownError:
                 type = SemanticTypes.unknown_error;
             break;
-            case scriptfiles.ASSymbolType.TemplateBaseType:
+            case scriptfiles.CScriptSymbolType.TemplateBaseType:
                 type = SemanticTypes.template_base_type;
             break;
-            case scriptfiles.ASSymbolType.Parameter:
+            case scriptfiles.CScriptSymbolType.Parameter:
                 type = SemanticTypes.parameter;
             break;
-            case scriptfiles.ASSymbolType.LocalVariable:
+            case scriptfiles.CScriptSymbolType.LocalVariable:
                 type = SemanticTypes.local_variable;
             break;
-            case scriptfiles.ASSymbolType.MemberVariable:
+            case scriptfiles.CScriptSymbolType.MemberVariable:
             {
                 const owner = typedb.GetTypeByName(symbol.container_type);
                 type = owner?.isEnum ? SemanticTypes.enum_constant
                     : owner?.isStruct ? SemanticTypes.struct_member_variable : SemanticTypes.member_variable;
             }
             break;
-            case scriptfiles.ASSymbolType.MemberAccessor:
+            case scriptfiles.CScriptSymbolType.MemberAccessor:
                 type = typedb.GetTypeByName(symbol.container_type)?.isStruct
                     ? SemanticTypes.struct_member_accessor : SemanticTypes.member_accessor;
             break;
-            case scriptfiles.ASSymbolType.GlobalVariable:
+            case scriptfiles.CScriptSymbolType.GlobalVariable:
                 type = SemanticTypes.global_variable;
             break;
-            case scriptfiles.ASSymbolType.GlobalAccessor:
+            case scriptfiles.CScriptSymbolType.GlobalAccessor:
                 type = SemanticTypes.global_accessor;
             break;
-            case scriptfiles.ASSymbolType.MemberFunction:
+            case scriptfiles.CScriptSymbolType.MemberFunction:
                 type = SemanticTypes.member_function;
             break;
-            case scriptfiles.ASSymbolType.GlobalFunction:
+            case scriptfiles.CScriptSymbolType.GlobalFunction:
                 type = SemanticTypes.global_function;
             break;
-            case scriptfiles.ASSymbolType.AccessSpecifier:
+            case scriptfiles.CScriptSymbolType.AccessSpecifier:
                 type = SemanticTypes.access_specifier;
             break;
         }

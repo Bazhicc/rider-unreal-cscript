@@ -1,4 +1,4 @@
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as typedb from './database';
 
 import { Range, Position, Location, TextEdit, ResponseError } from "vscode-languageserver";
@@ -23,13 +23,13 @@ export function* FindReferences(uri : string, position : Position, includeDeclar
         return references;
 
     // Unknown symbols cannot be searched for
-    if (findSymbol.type == scriptfiles.ASSymbolType.UnknownError)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.UnknownError)
         return references;
 
     // Local variables and parameters have special treatment that needs to be scope-aware,
     // we also only need to search within the module for these
-    if (findSymbol.type == scriptfiles.ASSymbolType.LocalVariable
-        || findSymbol.type == scriptfiles.ASSymbolType.Parameter)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.LocalVariable
+        || findSymbol.type == scriptfiles.CScriptSymbolType.Parameter)
     {
         let declaredScope = asmodule.getScopeDeclaringLocalSymbol(findSymbol);
         if (!declaredScope)
@@ -58,20 +58,20 @@ export function* FindReferences(uri : string, position : Position, includeDeclar
     }
 
     // If we search for accessors we also search for functions and vice-versa
-    let alternateType = scriptfiles.ASSymbolType.NoSymbol;
-    if (findSymbol.type == scriptfiles.ASSymbolType.MemberAccessor)
-        alternateType = scriptfiles.ASSymbolType.MemberFunction;
-    else if (findSymbol.type == scriptfiles.ASSymbolType.GlobalAccessor)
-        alternateType = scriptfiles.ASSymbolType.GlobalFunction;
-    else if (findSymbol.type == scriptfiles.ASSymbolType.MemberFunction)
-        alternateType = scriptfiles.ASSymbolType.MemberAccessor;
-    else if (findSymbol.type == scriptfiles.ASSymbolType.GlobalFunction)
-        alternateType = scriptfiles.ASSymbolType.GlobalAccessor;
+    let alternateType = scriptfiles.CScriptSymbolType.NoSymbol;
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.MemberAccessor)
+        alternateType = scriptfiles.CScriptSymbolType.MemberFunction;
+    else if (findSymbol.type == scriptfiles.CScriptSymbolType.GlobalAccessor)
+        alternateType = scriptfiles.CScriptSymbolType.GlobalFunction;
+    else if (findSymbol.type == scriptfiles.CScriptSymbolType.MemberFunction)
+        alternateType = scriptfiles.CScriptSymbolType.MemberAccessor;
+    else if (findSymbol.type == scriptfiles.CScriptSymbolType.GlobalFunction)
+        alternateType = scriptfiles.CScriptSymbolType.GlobalAccessor;
 
-    let considerModules : Array<scriptfiles.ASModule> = null;
+    let considerModules : Array<scriptfiles.CScriptModule> = null;
 
     // Some symbol types only need to be searched within the current file
-    if (findSymbol.type == scriptfiles.ASSymbolType.AccessSpecifier)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.AccessSpecifier)
         considerModules = [asmodule];
     else
         considerModules = scriptfiles.GetModulesPotentiallyDependentOnSymbol(asmodule, findSymbol);
@@ -80,8 +80,8 @@ export function* FindReferences(uri : string, position : Position, includeDeclar
     let searchForTypes = new Set<string>();
     searchForTypes.add(findSymbol.container_type);
 
-    if (findSymbol.type == scriptfiles.ASSymbolType.MemberFunction
-        || findSymbol.type == scriptfiles.ASSymbolType.MemberAccessor)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.MemberFunction
+        || findSymbol.type == scriptfiles.CScriptSymbolType.MemberAccessor)
     {
         // First find the parent-most type that has this method
         let checkParent = typedb.GetTypeByName(findSymbol.container_type);
@@ -127,9 +127,9 @@ export function* FindReferences(uri : string, position : Position, includeDeclar
     // See if there's any auxiliary symbols we need to check for
     let auxSymbols : Array<typedb.DBAuxiliarySymbol> = null;
     {
-        if (findSymbol.type == scriptfiles.ASSymbolType.GlobalFunction
-            || findSymbol.type == scriptfiles.ASSymbolType.GlobalVariable
-            || findSymbol.type == scriptfiles.ASSymbolType.GlobalAccessor)
+        if (findSymbol.type == scriptfiles.CScriptSymbolType.GlobalFunction
+            || findSymbol.type == scriptfiles.CScriptSymbolType.GlobalVariable
+            || findSymbol.type == scriptfiles.CScriptSymbolType.GlobalAccessor)
         {
             let insideNamespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (insideNamespace)
@@ -251,13 +251,13 @@ export function PrepareRename(uri : string, position : Position) : Range | Respo
         return null;
 
     // Unknown symbols cannot be searched for
-    if (findSymbol.type == scriptfiles.ASSymbolType.UnknownError)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.UnknownError)
         return null;
 
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.Typename:
-        case scriptfiles.ASSymbolType.TemplateBaseType:
+        case scriptfiles.CScriptSymbolType.Typename:
+        case scriptfiles.CScriptSymbolType.TemplateBaseType:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.symbol_name);
             // We can only edit typenames that are declared in a script file
@@ -265,7 +265,7 @@ export function PrepareRename(uri : string, position : Position) : Range | Respo
                 return new ResponseError<void>(0, "Cannot rename symbols declared in C++");
         }
         break;
-        case scriptfiles.ASSymbolType.Namespace:
+        case scriptfiles.CScriptSymbolType.Namespace:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.symbol_name);
             // We can only edit typenames that are declared in a script file
@@ -273,8 +273,8 @@ export function PrepareRename(uri : string, position : Position) : Range | Respo
                 return new ResponseError<void>(0, "Cannot rename symbols declared in C++");
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalFunction:
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalFunction:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -288,8 +288,8 @@ export function PrepareRename(uri : string, position : Position) : Range | Respo
                 return new ResponseError<void>(0, "Cannot rename autogenerated symbols.");
         }
         break;
-        case scriptfiles.ASSymbolType.MemberFunction:
-        case scriptfiles.ASSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.MemberFunction:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.container_type);
             if (!dbtype)
@@ -303,7 +303,7 @@ export function PrepareRename(uri : string, position : Position) : Range | Respo
                 return new ResponseError<void>(0, "Cannot rename autogenerated symbols.");
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalVariable:
+        case scriptfiles.CScriptSymbolType.GlobalVariable:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -317,7 +317,7 @@ export function PrepareRename(uri : string, position : Position) : Range | Respo
                 return new ResponseError<void>(0, "Cannot rename autogenerated symbols.");
         }
         break;
-        case scriptfiles.ASSymbolType.MemberVariable:
+        case scriptfiles.CScriptSymbolType.MemberVariable:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.container_type);
             if (!dbtype)
@@ -356,14 +356,14 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
         return edits;
 
     // Unknown symbols cannot be searched for
-    if (findSymbol.type == scriptfiles.ASSymbolType.UnknownError)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.UnknownError)
         return edits;
 
     // Only rename symbols we can actually rename
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.Typename:
-        case scriptfiles.ASSymbolType.TemplateBaseType:
+        case scriptfiles.CScriptSymbolType.Typename:
+        case scriptfiles.CScriptSymbolType.TemplateBaseType:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.symbol_name);
             // We can only edit typenames that are declared in a script file
@@ -371,14 +371,14 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
                 return edits;
         }
         break;
-        case scriptfiles.ASSymbolType.Namespace:
+        case scriptfiles.CScriptSymbolType.Namespace:
             let namespace = typedb.LookupNamespace(null, findSymbol.symbol_name);
             // We can only edit typenames that are declared in a script file
             if (namespace.getCppDeclaration())
                 return edits;
         break;
-        case scriptfiles.ASSymbolType.MemberFunction:
-        case scriptfiles.ASSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.MemberFunction:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.container_type);
             if (!dbtype)
@@ -392,8 +392,8 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
                 return edits;
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalFunction:
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalFunction:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -407,7 +407,7 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
                 return edits;
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalVariable:
+        case scriptfiles.CScriptSymbolType.GlobalVariable:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -421,7 +421,7 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
                 return edits;
         }
         break;
-        case scriptfiles.ASSymbolType.MemberVariable:
+        case scriptfiles.CScriptSymbolType.MemberVariable:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.container_type);
             if (!dbtype)
@@ -441,8 +441,8 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
     let replaceText = baseReplaceWith;
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.MemberAccessor:
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
         {
             if (findSymbol.symbol_name.startsWith("Get"))
                 replaceText = "Get"+replaceText;
@@ -458,11 +458,11 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
 
     // Some symbol types are limited to scope
     let scopeLimited = false;
-    let considerScopes : Array<scriptfiles.ASScope> = [];
+    let considerScopes : Array<scriptfiles.CScriptScope> = [];
 
-    if (findSymbol.type == scriptfiles.ASSymbolType.LocalVariable)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.LocalVariable)
         scopeLimited = true;
-    else if (findSymbol.type == scriptfiles.ASSymbolType.Parameter)
+    else if (findSymbol.type == scriptfiles.CScriptSymbolType.Parameter)
         scopeLimited = true;
 
     if (scopeLimited)
@@ -503,22 +503,22 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
     else
     {
         // If we search for accessors we also search for functions and vice-versa
-        let alternateType = scriptfiles.ASSymbolType.NoSymbol;
-        if (findSymbol.type == scriptfiles.ASSymbolType.MemberAccessor)
-            alternateType = scriptfiles.ASSymbolType.MemberFunction;
-        else if (findSymbol.type == scriptfiles.ASSymbolType.GlobalAccessor)
-            alternateType = scriptfiles.ASSymbolType.GlobalFunction;
-        else if (findSymbol.type == scriptfiles.ASSymbolType.MemberFunction)
-            alternateType = scriptfiles.ASSymbolType.MemberAccessor;
-        else if (findSymbol.type == scriptfiles.ASSymbolType.GlobalFunction)
-            alternateType = scriptfiles.ASSymbolType.GlobalAccessor;
+        let alternateType = scriptfiles.CScriptSymbolType.NoSymbol;
+        if (findSymbol.type == scriptfiles.CScriptSymbolType.MemberAccessor)
+            alternateType = scriptfiles.CScriptSymbolType.MemberFunction;
+        else if (findSymbol.type == scriptfiles.CScriptSymbolType.GlobalAccessor)
+            alternateType = scriptfiles.CScriptSymbolType.GlobalFunction;
+        else if (findSymbol.type == scriptfiles.CScriptSymbolType.MemberFunction)
+            alternateType = scriptfiles.CScriptSymbolType.MemberAccessor;
+        else if (findSymbol.type == scriptfiles.CScriptSymbolType.GlobalFunction)
+            alternateType = scriptfiles.CScriptSymbolType.GlobalAccessor;
 
         let parseCount = 0;
 
-        let considerModules : Array<scriptfiles.ASModule> = null;
+        let considerModules : Array<scriptfiles.CScriptModule> = null;
 
         // Some symbol types only need to be searched within the current file
-        if (findSymbol.type == scriptfiles.ASSymbolType.AccessSpecifier)
+        if (findSymbol.type == scriptfiles.CScriptSymbolType.AccessSpecifier)
             considerModules = [asmodule];
         else
             considerModules = scriptfiles.GetModulesPotentiallyDependentOnSymbol(asmodule, findSymbol);
@@ -563,12 +563,12 @@ export function* PerformRename(uri : string, position : Position, baseReplaceWit
                     let originalText = checkmodule.textDocument.getText(symbolRange);
 
                     // Don't rename instances of "Super::", even though they're referencing the class we're renaming
-                    if (symbol.type == scriptfiles.ASSymbolType.Typename && originalText == "Super")
+                    if (symbol.type == scriptfiles.CScriptSymbolType.Typename && originalText == "Super")
                         continue;
                 }
 
-                let isAccessor = (symbol.type == scriptfiles.ASSymbolType.MemberAccessor
-                                    || symbol.type == scriptfiles.ASSymbolType.GlobalAccessor);
+                let isAccessor = (symbol.type == scriptfiles.CScriptSymbolType.MemberAccessor
+                                    || symbol.type == scriptfiles.CScriptSymbolType.GlobalAccessor);
                 fileEdits.push(
                     TextEdit.replace(
                         symbolRange,

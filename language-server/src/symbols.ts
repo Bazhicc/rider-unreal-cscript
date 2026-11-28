@@ -5,14 +5,14 @@ import {
     Range, Position, MarkupKind, WorkspaceSymbol, DocumentSymbol
 } from 'vscode-languageserver';
 
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as parsedcompletion from './parsed_completion';
 import * as typedb from './database';
 import * as specifiers from './specifiers';
 import { FormatFunctionDocumentation, FormatPropertyDocumentation } from './documentation';
 import { GetSourceCppSymbolInfo } from './native_source';
 
-export function GetDefinition(asmodule : scriptfiles.ASModule, position : Position) : Array<Location>
+export function GetDefinition(asmodule : scriptfiles.CScriptModule, position : Position) : Array<Location>
 {
     let locations = new Array<Location>();
     let offset = asmodule.getOffset(position);
@@ -36,12 +36,12 @@ export function GetDefinition(asmodule : scriptfiles.ASModule, position : Positi
 export interface SymbolDeclaration
 {
     location : Location,
-    module : scriptfiles.ASModule,
+    module : scriptfiles.CScriptModule,
 };
 
-function CallMethods(asmodule: scriptfiles.ASModule, symbol: scriptfiles.ASSemanticSymbol, fallback: typedb.DBSymbol[])
+function CallMethods(asmodule: scriptfiles.CScriptModule, symbol: scriptfiles.CScriptSemanticSymbol, fallback: typedb.DBSymbol[])
 {
-    if (![scriptfiles.ASSymbolType.MemberFunction, scriptfiles.ASSymbolType.GlobalFunction].includes(symbol.type)) return fallback;
+    if (![scriptfiles.CScriptSymbolType.MemberFunction, scriptfiles.CScriptSymbolType.GlobalFunction].includes(symbol.type)) return fallback;
     const statement = asmodule.getStatementAt(symbol.start);
     if (!statement?.ast) return fallback;
     let call: any = null;
@@ -57,13 +57,13 @@ function CallMethods(asmodule: scriptfiles.ASModule, symbol: scriptfiles.ASSeman
     return call ? scriptfiles.ResolveCallOverloads(asmodule.getScopeAt(symbol.start), call) : fallback;
 }
 
-export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol : scriptfiles.ASSemanticSymbol) : Array<SymbolDeclaration>
+export function GetSymbolDefinition(asmodule : scriptfiles.CScriptModule, findSymbol : scriptfiles.CScriptSemanticSymbol) : Array<SymbolDeclaration>
 {
     let definitions = new Array<SymbolDeclaration>();
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.Typename:
-        case scriptfiles.ASSymbolType.TemplateBaseType:
+        case scriptfiles.CScriptSymbolType.Typename:
+        case scriptfiles.CScriptSymbolType.TemplateBaseType:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.symbol_name);
             if (dbtype && dbtype.declaredModule)
@@ -79,7 +79,7 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }
         }
         break;
-        case scriptfiles.ASSymbolType.Namespace:
+        case scriptfiles.CScriptSymbolType.Namespace:
         {
             // A type's static namespace uses the same token as the type itself.
             const type = typedb.LookupType(null, findSymbol.symbol_name);
@@ -108,8 +108,8 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }
         }
         break;
-        case scriptfiles.ASSymbolType.LocalVariable:
-        case scriptfiles.ASSymbolType.Parameter:
+        case scriptfiles.CScriptSymbolType.LocalVariable:
+        case scriptfiles.CScriptSymbolType.Parameter:
         {
             if (!asmodule)
                 return [];
@@ -133,7 +133,7 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }
         }
         break;
-        case scriptfiles.ASSymbolType.AccessSpecifier:
+        case scriptfiles.CScriptSymbolType.AccessSpecifier:
         {
             if (!asmodule)
                 return [];
@@ -152,8 +152,8 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }];
         }
         break;
-        case scriptfiles.ASSymbolType.MemberVariable:
-        case scriptfiles.ASSymbolType.MemberFunction:
+        case scriptfiles.CScriptSymbolType.MemberVariable:
+        case scriptfiles.CScriptSymbolType.MemberFunction:
         {
             let insideType = typedb.GetTypeByName(findSymbol.container_type);
             if (!insideType)
@@ -178,8 +178,8 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalFunction:
-        case scriptfiles.ASSymbolType.GlobalVariable:
+        case scriptfiles.CScriptSymbolType.GlobalFunction:
+        case scriptfiles.CScriptSymbolType.GlobalVariable:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -204,7 +204,7 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }
         }
         break;
-        case scriptfiles.ASSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
         {
             let insideType = typedb.GetTypeByName(findSymbol.container_type);
             if (!insideType)
@@ -237,7 +237,7 @@ export function GetSymbolDefinition(asmodule : scriptfiles.ASModule, findSymbol 
             }
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -288,14 +288,14 @@ export function GetUnrealTypeFor(typename : string) : string
     return type.name;
 }
 
-export function GetCppSymbol(asmodule : scriptfiles.ASModule, position : Position) : [string, string]
+export function GetCppSymbol(asmodule : scriptfiles.CScriptModule, position : Position) : [string, string]
 {
     const native = GetCppSymbolInfo(asmodule, position);
     if (native && native.canNavigateViaUnreal)
     {
         const semantic = asmodule.getSymbolAtOrBefore(asmodule.getOffset(position));
         if (native.kind == 'type') return ['', native.symbolName];
-        if ([scriptfiles.ASSymbolType.GlobalFunction, scriptfiles.ASSymbolType.GlobalAccessor].includes(semantic.type))
+        if ([scriptfiles.CScriptSymbolType.GlobalFunction, scriptfiles.CScriptSymbolType.GlobalAccessor].includes(semantic.type))
             return ['__' + semantic.container_type, native.symbolName];
         return [native.typeName, native.symbolName];
     }
@@ -306,20 +306,20 @@ export function GetCppSymbol(asmodule : scriptfiles.ASModule, position : Positio
 
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.Typename:
-        case scriptfiles.ASSymbolType.Namespace:
+        case scriptfiles.CScriptSymbolType.Typename:
+        case scriptfiles.CScriptSymbolType.Namespace:
         {
             let unrealType = GetUnrealTypeFor(findSymbol.symbol_name);
             if (unrealType)
                 return ["", unrealType];
         }
         break;
-        case scriptfiles.ASSymbolType.MemberVariable:
-        case scriptfiles.ASSymbolType.MemberFunction:
-        case scriptfiles.ASSymbolType.GlobalFunction:
-        case scriptfiles.ASSymbolType.GlobalVariable:
-        case scriptfiles.ASSymbolType.MemberAccessor:
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.MemberVariable:
+        case scriptfiles.CScriptSymbolType.MemberFunction:
+        case scriptfiles.CScriptSymbolType.GlobalFunction:
+        case scriptfiles.CScriptSymbolType.GlobalVariable:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
         {
             let unrealType = GetUnrealTypeFor(findSymbol.container_type);
             if (unrealType)
@@ -332,19 +332,19 @@ export function GetCppSymbol(asmodule : scriptfiles.ASModule, position : Positio
 }
 
 /** Native ownership for Rider's in-editor navigation; this query has no editor side effects. */
-export function GetCppSymbolInfo(asmodule : scriptfiles.ASModule, position : Position)
+export function GetCppSymbolInfo(asmodule : scriptfiles.CScriptModule, position : Position)
 {
     return GetResolvedCppSymbolInfo(asmodule, position)
         || GetSourceCppSymbolInfo(asmodule, position);
 }
 
-function GetResolvedCppSymbolInfo(asmodule : scriptfiles.ASModule, position : Position)
+function GetResolvedCppSymbolInfo(asmodule : scriptfiles.CScriptModule, position : Position)
 {
     const symbol = asmodule.getSymbolAtOrBefore(asmodule.getOffset(position));
     if (!symbol) return null;
-    if (symbol.type == scriptfiles.ASSymbolType.Typename
-        || symbol.type == scriptfiles.ASSymbolType.TemplateBaseType
-        || symbol.type == scriptfiles.ASSymbolType.Namespace)
+    if (symbol.type == scriptfiles.CScriptSymbolType.Typename
+        || symbol.type == scriptfiles.CScriptSymbolType.TemplateBaseType
+        || symbol.type == scriptfiles.CScriptSymbolType.Namespace)
     {
         const type = typedb.LookupType(null, symbol.symbol_name);
         if (type && !type.declaredModule && !type.isPrimitive)
@@ -353,7 +353,7 @@ function GetResolvedCppSymbolInfo(asmodule : scriptfiles.ASModule, position : Po
             return { typeName: name, symbolName: name, cppName: name,
                 kind: type.isEnum ? 'enum' : 'type', canNavigateViaUnreal: !type.isStruct && !type.isEnum };
         }
-        if (symbol.type != scriptfiles.ASSymbolType.Namespace) return null;
+        if (symbol.type != scriptfiles.CScriptSymbolType.Namespace) return null;
         const ns = typedb.LookupNamespace(null, symbol.symbol_name);
         if (!ns || !ns.declarations.some(decl => !decl.declaredModule)) return null;
         return { typeName: '__' + ns.getQualifiedNamespace(), symbolName: ns.name,
@@ -364,25 +364,25 @@ function GetResolvedCppSymbolInfo(asmodule : scriptfiles.ASModule, position : Po
     let type: typedb.DBType = null;
     switch (symbol.type)
     {
-        case scriptfiles.ASSymbolType.MemberFunction:
-        case scriptfiles.ASSymbolType.MemberVariable:
-        case scriptfiles.ASSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.MemberFunction:
+        case scriptfiles.CScriptSymbolType.MemberVariable:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
             type = typedb.LookupType(null, symbol.container_type);
             if (!type) return null;
             symbols = type.findSymbols(symbol.symbol_name).filter(Boolean);
-            if (symbol.type == scriptfiles.ASSymbolType.MemberAccessor)
+            if (symbol.type == scriptfiles.CScriptSymbolType.MemberAccessor)
             {
                 const name = symbol.symbol_name.replace(/^(Get|Set)/, '');
                 symbols = [...type.findSymbols('Get' + name), ...type.findSymbols('Set' + name)];
             }
             break;
-        case scriptfiles.ASSymbolType.GlobalFunction:
-        case scriptfiles.ASSymbolType.GlobalVariable:
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalFunction:
+        case scriptfiles.CScriptSymbolType.GlobalVariable:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
             namespace = typedb.LookupNamespace(null, symbol.container_type);
             if (!namespace) return null;
             symbols = namespace.findSymbols(symbol.symbol_name);
-            if (symbol.type == scriptfiles.ASSymbolType.GlobalAccessor)
+            if (symbol.type == scriptfiles.CScriptSymbolType.GlobalAccessor)
             {
                 const name = symbol.symbol_name.replace(/^(Get|Set)/, '');
                 symbols = [...namespace.findSymbols('Get' + name), ...namespace.findSymbols('Set' + name)];
@@ -414,7 +414,7 @@ function GetResolvedCppSymbolInfo(asmodule : scriptfiles.ASModule, position : Po
     return unique.length == 1 ? unique[0] : { ...unique[0], alternatives: unique.slice(1) };
 }
 
-export function GetHover(asmodule : scriptfiles.ASModule, position : Position) : Hover
+export function GetHover(asmodule : scriptfiles.CScriptModule, position : Position) : Hover
 {
     if (!asmodule)
         return null;
@@ -432,22 +432,22 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
 
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.Typename:
+        case scriptfiles.CScriptSymbolType.Typename:
         {
             let dbtype = typedb.GetTypeByName(findSymbol.symbol_name);
             if (dbtype)
                 return GetHoverForType(dbtype);
         }
         break;
-        case scriptfiles.ASSymbolType.Namespace:
+        case scriptfiles.CScriptSymbolType.Namespace:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.symbol_name);
             if (namespace)
                 return GetHoverForNamespace(namespace);
         }
         break;
-        case scriptfiles.ASSymbolType.LocalVariable:
-        case scriptfiles.ASSymbolType.Parameter:
+        case scriptfiles.CScriptSymbolType.LocalVariable:
+        case scriptfiles.CScriptSymbolType.Parameter:
         {
             let scope = asmodule.getScopeAt(offset);
             while (scope)
@@ -466,7 +466,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
             }
         }
         break;
-        case scriptfiles.ASSymbolType.MemberFunction:
+        case scriptfiles.CScriptSymbolType.MemberFunction:
         {
             let insideType = typedb.GetTypeByName(findSymbol.container_type);
             if (!insideType)
@@ -488,7 +488,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
                 return GetHoverForFunction(asmodule, findSymbol.end + 2, insideType, methods[0], false);
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalFunction:
+        case scriptfiles.CScriptSymbolType.GlobalFunction:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -510,7 +510,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
                 return GetHoverForFunction(asmodule, findSymbol.end + 2, namespace, methods[0], false);
         }
         break;
-        case scriptfiles.ASSymbolType.MemberVariable:
+        case scriptfiles.CScriptSymbolType.MemberVariable:
         {
             let insideType = typedb.GetTypeByName(findSymbol.container_type);
             if (!insideType)
@@ -523,7 +523,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
             }
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalVariable:
+        case scriptfiles.CScriptSymbolType.GlobalVariable:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -536,7 +536,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
             }
         }
         break;
-        case scriptfiles.ASSymbolType.MemberAccessor:
+        case scriptfiles.CScriptSymbolType.MemberAccessor:
         {
             let insideType = typedb.GetTypeByName(findSymbol.container_type);
             if (!insideType)
@@ -570,7 +570,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
             }
         }
         break;
-        case scriptfiles.ASSymbolType.GlobalAccessor:
+        case scriptfiles.CScriptSymbolType.GlobalAccessor:
         {
             let namespace = typedb.LookupNamespace(null, findSymbol.container_type);
             if (!namespace)
@@ -604,7 +604,7 @@ export function GetHover(asmodule : scriptfiles.ASModule, position : Position) :
             }
         }
         break;
-        case scriptfiles.ASSymbolType.AccessSpecifier:
+        case scriptfiles.CScriptSymbolType.AccessSpecifier:
             return <Hover> {contents: <MarkupContent> {
                 kind: "markdown",
                 value: `Access specifier \`${findSymbol.symbol_name}\` restricts which other classes this can be used from`,
@@ -627,7 +627,7 @@ function IsIdentifierValid(content : string, index : number)
     return false;
 }
 
-function GetWordAt(asmodule : scriptfiles.ASModule, offset : number) : string
+function GetWordAt(asmodule : scriptfiles.CScriptModule, offset : number) : string
 {
     let startOffset = offset;
     while (startOffset > 0)
@@ -659,28 +659,28 @@ function GetWordHover(word : string) : Hover
         return;
 
     let specifier_lists = [
-        specifiers.ASPropertySpecifiers,
-        specifiers.ASClassSpecifiers,
-        specifiers.ASFunctionSpecifiers,
-        specifiers.ASStructSpecifiers,
+        specifiers.CScriptPropertySpecifiers,
+        specifiers.CScriptClassSpecifiers,
+        specifiers.CScriptFunctionSpecifiers,
+        specifiers.CScriptStructSpecifiers,
     ];
 
-    if (scriptfiles.GetScriptSettings().useAngelscriptHaze)
+    if (scriptfiles.GetScriptSettings().useCScriptHaze)
     {
-        specifier_lists.push(specifiers.ASPropertySpecifiers_HAZE);
-        specifier_lists.push(specifiers.ASFunctionSpecifiers_HAZE);
+        specifier_lists.push(specifiers.CScriptPropertySpecifiers_HAZE);
+        specifier_lists.push(specifiers.CScriptFunctionSpecifiers_HAZE);
     }
     else
     {
-        specifier_lists.push(specifiers.ASPropertySpecifiers_NO_HAZE);
-        specifier_lists.push(specifiers.ASFunctionSpecifiers_NO_HAZE);
+        specifier_lists.push(specifiers.CScriptPropertySpecifiers_NO_HAZE);
+        specifier_lists.push(specifiers.CScriptFunctionSpecifiers_NO_HAZE);
     }
 
     let subspecifier_lists = [
-        specifiers.ASPropertySubSpecifiers,
-        specifiers.ASClassSubSpecifiers,
-        specifiers.ASFunctionSubSpecifiers,
-        specifiers.ASStructSubSpecifiers,
+        specifiers.CScriptPropertySubSpecifiers,
+        specifiers.CScriptClassSubSpecifiers,
+        specifiers.CScriptFunctionSubSpecifiers,
+        specifiers.CScriptStructSubSpecifiers,
     ];
 
     for (let sublist of subspecifier_lists)
@@ -728,7 +728,7 @@ function GetHoverForType(hoveredType : typedb.DBType) : Hover
 
     let hover = "";
     hover += FormatHoverDocumentation(hoveredType.documentation);
-    hover += "```angelscript_snippet\n";
+    hover += "```cscript_snippet\n";
     if (hoveredType.isEnum)
     {
         hover += "enum "+hoveredType.name;
@@ -776,7 +776,7 @@ function GetHoverForNamespace(hoveredNamespace : typedb.DBNamespace) : Hover
 {
     let hover = "";
     hover += FormatHoverDocumentation(hoveredNamespace.documentation);
-    hover += "```angelscript_snippet\n";
+    hover += "```cscript_snippet\n";
     hover += "namespace "+hoveredNamespace.name;
 
     hover += "\n```";
@@ -786,13 +786,13 @@ function GetHoverForNamespace(hoveredNamespace : typedb.DBNamespace) : Hover
     }};
 }
 
-function GetHoverForLocalVariable(scope : scriptfiles.ASScope, asvar : scriptfiles.ASVariable) : Hover
+function GetHoverForLocalVariable(scope : scriptfiles.CScriptScope, asvar : scriptfiles.CScriptVariable) : Hover
 {
     let hover = "";
     if(asvar.documentation)
         hover += FormatHoverDocumentation(asvar.documentation);
 
-    hover += "```angelscript_snippet\n"+asvar.typename+" "+asvar.name+"\n```";
+    hover += "```cscript_snippet\n"+asvar.typename+" "+asvar.name+"\n```";
     return <Hover> {contents: <MarkupContent> {
         kind: "markdown",
         value: hover,
@@ -810,7 +810,7 @@ function GetHoverForProperty(type : typedb.DBType | typedb.DBNamespace, prop : t
 
     let hover = "";
     hover += FormatPropertyDocumentation(prop.documentation);
-    hover += "```angelscript_snippet\n"+prop.format(prefix)+"\n```";
+    hover += "```cscript_snippet\n"+prop.format(prefix)+"\n```";
 
     return <Hover> {contents: <MarkupContent> {
         kind: "markdown",
@@ -818,7 +818,7 @@ function GetHoverForProperty(type : typedb.DBType | typedb.DBNamespace, prop : t
     }};
 }
 
-function GetHoverForFunction(asmodule : scriptfiles.ASModule, offset : number, type : typedb.DBType | typedb.DBNamespace, func : typedb.DBMethod, isAccessor : boolean) : Hover
+function GetHoverForFunction(asmodule : scriptfiles.CScriptModule, offset : number, type : typedb.DBType | typedb.DBNamespace, func : typedb.DBMethod, isAccessor : boolean) : Hover
 {
     let prefix = "";
     let suffix = "";
@@ -850,13 +850,13 @@ function GetHoverForFunction(asmodule : scriptfiles.ASModule, offset : number, t
     if (isAccessor)
     {
         if (func.name.startsWith("Get"))
-            hover += "```angelscript_snippet\n"+func.returnType+" "+prefix+func.name.substring(3)+"\n```";
+            hover += "```cscript_snippet\n"+func.returnType+" "+prefix+func.name.substring(3)+"\n```";
         else if (func.args && func.args.length > 0)
-            hover += "```angelscript_snippet\n"+func.args[0].typename+" "+prefix+func.name.substring(3)+"\n```";
+            hover += "```cscript_snippet\n"+func.args[0].typename+" "+prefix+func.name.substring(3)+"\n```";
     }
     else
     {
-        hover += "```angelscript_snippet\n"+func.format(prefix, func.isMixin, false, null, determineType)+suffix+"\n```";
+        hover += "```cscript_snippet\n"+func.format(prefix, func.isMixin, false, null, determineType)+suffix+"\n```";
     }
 
     return <Hover> {contents: <MarkupContent> {
@@ -865,7 +865,7 @@ function GetHoverForFunction(asmodule : scriptfiles.ASModule, offset : number, t
     }};
 }
 
-export function DocumentSymbols(asmodule : scriptfiles.ASModule) : DocumentSymbol[]
+export function DocumentSymbols(asmodule : scriptfiles.CScriptModule) : DocumentSymbol[]
 {
     let symbols = new Array<DocumentSymbol>();
     if (!asmodule)
@@ -875,20 +875,20 @@ export function DocumentSymbols(asmodule : scriptfiles.ASModule) : DocumentSymbo
     return symbols;
 }
 
-function AddScopeSymbols(asmodule : scriptfiles.ASModule, scope : scriptfiles.ASScope, symbols: Array<DocumentSymbol>)
+function AddScopeSymbols(asmodule : scriptfiles.CScriptModule, scope : scriptfiles.CScriptScope, symbols: Array<DocumentSymbol>)
 {
     if (!scope)
         return;
-    if (scope.scopetype == scriptfiles.ASScopeType.Class
-        || scope.scopetype == scriptfiles.ASScopeType.Global
-        || scope.scopetype == scriptfiles.ASScopeType.Namespace
-        || scope.scopetype == scriptfiles.ASScopeType.Enum
+    if (scope.scopetype == scriptfiles.CScriptScopeType.Class
+        || scope.scopetype == scriptfiles.CScriptScopeType.Global
+        || scope.scopetype == scriptfiles.CScriptScopeType.Namespace
+        || scope.scopetype == scriptfiles.CScriptScopeType.Enum
         )
     {
         let varKind : SymbolKind = SymbolKind.Variable;
 
-        if (scope.scopetype == scriptfiles.ASScopeType.Class
-            || scope.scopetype == scriptfiles.ASScopeType.Enum)
+        if (scope.scopetype == scriptfiles.CScriptScopeType.Class
+            || scope.scopetype == scriptfiles.CScriptScopeType.Enum)
         {
             let dbtype = scope.getDatabaseType();
             if (dbtype)
@@ -907,7 +907,7 @@ function AddScopeSymbols(asmodule : scriptfiles.ASModule, scope : scriptfiles.AS
                     scopeSymbol.selectionRange = asmodule.getRange(dbtype.moduleOffset, dbtype.moduleOffset);
 
                 scopeSymbol.name = dbtype.name
-                if (scope.scopetype == scriptfiles.ASScopeType.Enum)
+                if (scope.scopetype == scriptfiles.CScriptScopeType.Enum)
                 {
                     scopeSymbol.kind = SymbolKind.Enum;
                     varKind = SymbolKind.EnumMember;
@@ -925,10 +925,10 @@ function AddScopeSymbols(asmodule : scriptfiles.ASModule, scope : scriptfiles.AS
                 symbols = scopeSymbol.children;
             }
         }
-        else if (scope.scopetype == scriptfiles.ASScopeType.Namespace)
+        else if (scope.scopetype == scriptfiles.CScriptScopeType.Namespace)
         {
             let namespace = scope.getNamespace();
-            if (namespace && scope.previous instanceof scriptfiles.ASStatement && scope.previous.ast
+            if (namespace && scope.previous instanceof scriptfiles.CScriptStatement && scope.previous.ast
                 && scope.previous.ast.type == scriptfiles.node_types.NamespaceDefinition)
             {
                 let nsdef = scope.previous.ast;
@@ -999,9 +999,9 @@ function AddScopeSymbols(asmodule : scriptfiles.ASModule, scope : scriptfiles.AS
         else
             scopeSymbol.selectionRange = asmodule.getRange(scopeFunc.moduleOffset, scopeFunc.moduleOffset);
 
-        if (scope.scopetype == scriptfiles.ASScopeType.Function)
+        if (scope.scopetype == scriptfiles.CScriptScopeType.Function)
         {
-            if (scope.parentscope && scope.parentscope.scopetype == scriptfiles.ASScopeType.Class)
+            if (scope.parentscope && scope.parentscope.scopetype == scriptfiles.CScriptScopeType.Class)
                 scopeSymbol.kind = SymbolKind.Method;
             else
                 scopeSymbol.kind = SymbolKind.Function;

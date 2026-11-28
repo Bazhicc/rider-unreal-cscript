@@ -28,13 +28,13 @@ interface LaunchRequestArguments extends DebugProtocol.LaunchRequestArguments {
     hostname?: string;
 }
 
-interface ASBreakpoint
+interface CScriptBreakpoint
 {
     id : number;
     line : number;
 }
 
-interface ASDebugVariable
+interface CScriptDebugVariable
 {
     name : string,
     value : string,
@@ -44,24 +44,24 @@ interface ASDebugVariable
     bHasMembers : boolean
 }
 
-interface ASDataBreakpoint
+interface CScriptDataBreakpoint
 {
     id: number,
-    variable: ASDebugVariable
+    variable: CScriptDebugVariable
 }
 
-export class ASDebugSession extends LoggingDebugSession
+export class CScriptDebugSession extends LoggingDebugSession
 {
     // we don't support multiple threads, so we can use a hardcoded ID for the default thread
     private static THREAD_ID = 1;
 
     private static SUPPORTED_DATA_BREAKPOINT_COUNT = 4;
 
-    private breakpoints = new Map<string, ASBreakpoint[]>();
-    private dataBreakpoints = new Map<string, ASDataBreakpoint>();
+    private breakpoints = new Map<string, CScriptBreakpoint[]>();
+    private dataBreakpoints = new Map<string, CScriptDataBreakpoint>();
     private nextBreakpointId = 1;
 
-    private variableStore = new Map<string, ASDebugVariable>();
+    private variableStore = new Map<string, CScriptDebugVariable>();
     private _variableHandles = new Handles<string>();
 
     private _configurationDone = new Subject();
@@ -74,7 +74,7 @@ export class ASDebugSession extends LoggingDebugSession
     // Version of this debug adapter.
     debugAdapterVersion = 2;
 
-    // Version of the Unreal Angelscript Debug Server we attach to.
+    // Version of the Unreal CScript Debug Server we attach to.
     // Received during the DebugServerVersion event
     debugServerVersion = 0;
 
@@ -84,7 +84,7 @@ export class ASDebugSession extends LoggingDebugSession
      */
     public constructor()
     {
-        super("angelscript-debug");
+        super("cscript-debug");
 
         this.setDebuggerLinesStartAt1(true);
         this.setDebuggerColumnsStartAt1(true);
@@ -158,7 +158,7 @@ export class ASDebugSession extends LoggingDebugSession
 
     protected customRequest(command: string, response: DebugProtocol.Response, args: any, request?: DebugProtocol.Request) : void
     {
-        if (command == "angelscript/stopPIE")
+        if (command == "cscript/stopPIE")
         {
             unreal.sendStopPIE();
             response.success = true;
@@ -250,12 +250,12 @@ export class ASDebugSession extends LoggingDebugSession
         this.sendResponse(response);
     }
 
-    protected getBreakpointList(path : string) : Array<ASBreakpoint>
+    protected getBreakpointList(path : string) : Array<CScriptBreakpoint>
     {
         let breakpointList = this.breakpoints.get(path);
         if(!breakpointList)
         {
-            breakpointList = new Array<ASBreakpoint>();
+            breakpointList = new Array<CScriptBreakpoint>();
             this.breakpoints.set(path, breakpointList);
         }
         return breakpointList;
@@ -270,7 +270,7 @@ export class ASDebugSession extends LoggingDebugSession
 
         let clientBreakpoints = new Array<DebugProtocol.Breakpoint>();
         let oldBreakpointList = this.getBreakpointList(clientPath);
-        let breakpointList = new Array<ASBreakpoint>();
+        let breakpointList = new Array<CScriptBreakpoint>();
 
         if(unreal.connected)
             unreal.clearBreakpoints(debugPath, moduleName);
@@ -294,7 +294,7 @@ export class ASDebugSession extends LoggingDebugSession
             }
             clientBreakpoints.push(clientBreak);
 
-            let breakpoint = <ASBreakpoint> { id: clientBreak.id, line: line };
+            let breakpoint = <CScriptBreakpoint> { id: clientBreak.id, line: line };
             breakpointList.push(breakpoint);
 
             if(unreal.connected)
@@ -406,7 +406,7 @@ export class ASDebugSession extends LoggingDebugSession
         // runtime supports now threads so just return a default thread.
         response.body = {
             threads: [
-                new Thread(ASDebugSession.THREAD_ID, "Unreal Editor")
+                new Thread(CScriptDebugSession.THREAD_ID, "Unreal Editor")
             ]
         };
         this.sendResponse(response);
@@ -571,7 +571,7 @@ export class ASDebugSession extends LoggingDebugSession
         let count = msg.readInt();
         for(let i = 0; i < count; ++i)
         {
-            let debugVariable : ASDebugVariable = {
+            let debugVariable : CScriptDebugVariable = {
                 name: msg.readString(),
                 value: msg.readString(),
                 type: msg.readString(),
@@ -646,7 +646,7 @@ export class ASDebugSession extends LoggingDebugSession
 
     protected receiveContinued()
     {
-        this.sendEvent(new ContinuedEvent(ASDebugSession.THREAD_ID));
+        this.sendEvent(new ContinuedEvent(CScriptDebugSession.THREAD_ID));
     }
 
     protected receiveClosed()
@@ -670,12 +670,12 @@ export class ASDebugSession extends LoggingDebugSession
         if(Text.length != 0 && Reason == 'exception')
         {
             this.previousException = Text;
-            this.sendEvent(new StoppedEvent(Reason, ASDebugSession.THREAD_ID, Text));
+            this.sendEvent(new StoppedEvent(Reason, CScriptDebugSession.THREAD_ID, Text));
         }
         else
         {
             this.previousException = null;
-            this.sendEvent(new StoppedEvent(Reason, ASDebugSession.THREAD_ID));
+            this.sendEvent(new StoppedEvent(Reason, CScriptDebugSession.THREAD_ID));
         }
     }
 
@@ -726,7 +726,7 @@ export class ASDebugSession extends LoggingDebugSession
 
     protected setDataBreakpointsRequest(response: DebugProtocol.SetDataBreakpointsResponse, args: DebugProtocol.SetDataBreakpointsArguments, request?: DebugProtocol.Request): void
     {
-        let dataBreakpointConfig = vscode.workspace.getConfiguration("UnrealAngelscript.dataBreakpoints");
+        let dataBreakpointConfig = vscode.workspace.getConfiguration("CScript.dataBreakpoints");
 
         this.dataBreakpoints.clear();
         let responseBreakpoints = new Array<DebugProtocol.Breakpoint>();
@@ -742,13 +742,13 @@ export class ASDebugSession extends LoggingDebugSession
         for (let i = 0; i < args.breakpoints.length; i++)
         {
             let newBreakpoint = args.breakpoints[i];
-            const variable : ASDebugVariable = this.variableStore.get(newBreakpoint.dataId);
+            const variable : CScriptDebugVariable = this.variableStore.get(newBreakpoint.dataId);
             const breakpointId = this.nextBreakpointId++;
             this.dataBreakpoints.set(newBreakpoint.dataId, { variable, id: breakpointId });
 
             let responseBreakpoint : DebugProtocol.Breakpoint = {
                 id: breakpointId,
-                verified: i < ASDebugSession.SUPPORTED_DATA_BREAKPOINT_COUNT,
+                verified: i < CScriptDebugSession.SUPPORTED_DATA_BREAKPOINT_COUNT,
                 instructionReference: `0x${variable.address.toString(16).toUpperCase().padStart(16, "0")})`
             }
             responseBreakpoints.push(responseBreakpoint);
@@ -793,7 +793,7 @@ export class ASDebugSession extends LoggingDebugSession
 
     private clearAllDataBreakpoints(): void
     {
-        this.dataBreakpoints.forEach(function (bp: ASDataBreakpoint, key: string): void {
+        this.dataBreakpoints.forEach(function (bp: CScriptDataBreakpoint, key: string): void {
             this.sendEvent(new BreakpointEvent('removed', <DebugProtocol.Breakpoint>{ verified: false, id: bp.id }));
         }, this);
 

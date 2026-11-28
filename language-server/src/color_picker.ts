@@ -1,12 +1,12 @@
 import * as typedb from './database';
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 
 import {
     ColorInformation, ColorPresentation,
     Color, Range,
 } from 'vscode-languageserver/node';
 
-export function ProvideDocumentColors(asmodule : scriptfiles.ASModule) : ColorInformation[]
+export function ProvideDocumentColors(asmodule : scriptfiles.CScriptModule) : ColorInformation[]
 {
     let colors = new Array<ColorInformation>();
     for (let annot of asmodule.annotatedFunctionCalls)
@@ -105,7 +105,7 @@ export function ProvideDocumentColors(asmodule : scriptfiles.ASModule) : ColorIn
     return colors;
 }
 
-export function ProvideColorPresentations(asmodule : scriptfiles.ASModule, range : Range, color: Color) : ColorPresentation[]
+export function ProvideColorPresentations(asmodule : scriptfiles.CScriptModule, range : Range, color: Color) : ColorPresentation[]
 {
     let colors = new Array<ColorPresentation>();
     let start_offset = asmodule.getOffset(range.start);

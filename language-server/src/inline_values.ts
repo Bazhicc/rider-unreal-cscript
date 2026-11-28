@@ -1,4 +1,4 @@
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as typedb from './database';
 import { Range, Position, InlineValue, InlineValueEvaluatableExpression, InlineValueVariableLookup } from "vscode-languageserver";
 
@@ -22,7 +22,7 @@ export function GetInlineValueSettings() : InlineValueSettings
     return InlineValueSettings;
 }
 
-export function ProvideInlineValues(asmodule : scriptfiles.ASModule, position : Position)
+export function ProvideInlineValues(asmodule : scriptfiles.CScriptModule, position : Position)
 {
     let offset = asmodule.getOffset(position);
     let scope = asmodule.getScopeAt(offset);
@@ -30,10 +30,10 @@ export function ProvideInlineValues(asmodule : scriptfiles.ASModule, position : 
         return null;
 
     // If we're in a class and just at the end of a function, still consider it inside that function
-    if (scope.scopetype == scriptfiles.ASScopeType.Class)
+    if (scope.scopetype == scriptfiles.CScriptScopeType.Class)
     {
         let funcScope = asmodule.getScopeAt(offset-1);
-        if (funcScope && funcScope.scopetype == scriptfiles.ASScopeType.Function)
+        if (funcScope && funcScope.scopetype == scriptfiles.CScriptScopeType.Function)
         {
             scope = funcScope;
             offset -= 1;
@@ -58,7 +58,7 @@ export function ProvideInlineValues(asmodule : scriptfiles.ASModule, position : 
 
 class InlineValueContext
 {
-    asmodule : scriptfiles.ASModule;
+    asmodule : scriptfiles.CScriptModule;
     inType : typedb.DBType;
     values : Array<InlineValue>;
     offset : number;
@@ -73,7 +73,7 @@ let WhitelistedInlineStructs = new Set<string>([
     "FText", "FGuid",
 ]);
 
-function CanTypeHaveInlineValue(scope : scriptfiles.ASScope, typename : string) : boolean
+function CanTypeHaveInlineValue(scope : scriptfiles.CScriptScope, typename : string) : boolean
 {
     let dbType = typedb.LookupType(scope.getNamespace(), typename);
     if (!dbType)
@@ -88,7 +88,7 @@ function CanTypeHaveInlineValue(scope : scriptfiles.ASScope, typename : string) 
     return true;
 }
 
-function AddThisObjectInlineValue(context : InlineValueContext, scope : scriptfiles.ASScope)
+function AddThisObjectInlineValue(context : InlineValueContext, scope : scriptfiles.CScriptScope)
 {
     // Show the this pointer above the function
     let inFunction = scope.getParentFunction();
@@ -175,10 +175,10 @@ function AddThisObjectInlineValue(context : InlineValueContext, scope : scriptfi
     }
 }
 
-function AddScopeInlineValues(context : InlineValueContext, scope : scriptfiles.ASScope)
+function AddScopeInlineValues(context : InlineValueContext, scope : scriptfiles.CScriptScope)
 {
-    if (scope.scopetype != scriptfiles.ASScopeType.Function
-        && scope.scopetype != scriptfiles.ASScopeType.Code)
+    if (scope.scopetype != scriptfiles.CScriptScopeType.Function
+        && scope.scopetype != scriptfiles.CScriptScopeType.Code)
     {
         return;
     }

@@ -29,7 +29,7 @@ import { Socket } from 'net';
 import { pathToFileURL } from 'url';
 import { URI } from 'vscode-uri'
 
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as parsedcompletion from './parsed_completion';
 import * as typedb from './database';
 import * as scriptreferences from './references';
@@ -50,7 +50,7 @@ import * as api_docs from './api_docs';
 import { mergeClientSettings } from './client_settings';
 import { foldingRanges, selectionRanges } from './editor_structure';
 import * as fs from 'fs';
-import {glob} from 'glob';
+import {glob, IOptions} from 'glob';
 
 import {
     Message, MessageType, readMessages, buildGoTo,
@@ -75,16 +75,16 @@ let port : number = 27099;
 function reportUnrealStatus(state: 'disconnected' | 'loading' | 'ready')
 {
     if (state === 'ready' && (!unreal || unreal.destroyed)) return;
-    connection.sendNotification('angelscript/unrealStatus', { state, host: hostname, port });
+    connection.sendNotification('cscript/unrealStatus', { state, host: hostname, port });
 }
 
-let ParseQueue : Array<scriptfiles.ASModule> = [];
+let ParseQueue : Array<scriptfiles.CScriptModule> = [];
 let ParseQueueIndex = 0;
-let LoadQueue : Array<scriptfiles.ASModule> = [];
+let LoadQueue : Array<scriptfiles.CScriptModule> = [];
 let LoadQueueIndex = 0;
-let PostProcessTypesQueue : Array<scriptfiles.ASModule> = [];
+let PostProcessTypesQueue : Array<scriptfiles.CScriptModule> = [];
 let PostProcessTypesQueueIndex = 0;
-let ResolveQueue : Array<scriptfiles.ASModule> = [];
+let ResolveQueue : Array<scriptfiles.CScriptModule> = [];
 let ResolveQueueIndex = 0;
 let IsServicingQueues = false;
 let ResolvedWithoutUnreal = false;
@@ -225,7 +225,7 @@ function connect_unreal()
                 if (version >= 2)
                     scriptSettings.floatIsFloat64 = msg.readBool();
                 if (version >= 3)
-                    scriptSettings.useAngelscriptHaze = msg.readBool();
+                    scriptSettings.useCScriptHaze = msg.readBool();
                 scriptlenses.GetCodeLensSettings().engineSupportsCreateBlueprint = (version >= 4);
                 if (version >= 5)
                 {
@@ -309,13 +309,13 @@ let RootUris : string[] = [];
 // These should all be optional extras, i.e. the server should still function normally if it's undefined.
 type InitializationOptions = {
     additionalScriptRootFolders?: WorkspaceFolder[],
-    unrealAngelscript?: any,
+    unrealCScript?: any,
 } | undefined;
 
 // After the server has started the client sends an initialize request. The server receives
 // in the passed params the rootPath of the workspace plus the client capabilities.
 connection.onInitialize((_params): InitializeResult => {
-    ApplyConfiguration((_params.initializationOptions as InitializationOptions)?.unrealAngelscript);
+    ApplyConfiguration((_params.initializationOptions as InitializationOptions)?.unrealCScript);
     // Script declarations and local variables are useful before the editor is running.
     typedb.AddPrimitiveTypes(scriptfiles.GetScriptSettings().floatIsFloat64);
     shouldSendDiagnosticRelatedInformation = _params.capabilities && _params.capabilities.textDocument && _params.capabilities.textDocument.publishDiagnostics && _params.capabilities.textDocument.publishDiagnostics.relatedInformation;
@@ -353,11 +353,11 @@ connection.onInitialize((_params): InitializeResult => {
     //connection.console.log("RootPath: "+RootPath);
     //connection.console.log("RootUri: "+RootUri+" from "+_params.rootUri);
 
-    // Initially read and parse all angelscript files in the workspace
+    // Initially read and parse all CScript files in the workspace
     let GlobsRemaining = Roots.length;
     for (let RootPath of Roots)
     {
-        let globOptions: glob.IOptions = {
+        let globOptions: IOptions = {
             ignore: settings?.scriptIgnorePatterns || []
         };
         glob(RootPath + "/**/*.as", globOptions, function (err: any, files: any)
@@ -405,7 +405,7 @@ connection.onInitialize((_params): InitializeResult => {
             selectionRangeProvider: true,
             workspaceSymbolProvider: { "resolveProvider": true },
             definitionProvider: true,
-            experimental: { angelscriptCppSymbol: true, angelscriptNavigation: true, angelscriptNativeReferences: true },
+            experimental: { cscriptCppSymbol: true, cscriptNavigation: true, cscriptNativeReferences: true },
             implementationProvider: true,
             referencesProvider: true,
             documentHighlightProvider: true,
@@ -418,7 +418,7 @@ connection.onInitialize((_params): InitializeResult => {
                 resolveProvider: false
             },
             executeCommandProvider: {
-                commands: ["angelscript.openAssets", "angelscript.createBlueprint", "angelscript.editAsset"],
+                commands: ["cscript.openAssets", "cscript.createBlueprint", "cscript.editAsset"],
             },
             codeActionProvider: {
                 resolveProvider: true,
@@ -675,7 +675,7 @@ connection.onDidChangeWatchedFiles((_change) => {
     }
 });
 
-function GetAndParseModule(uri : string) : scriptfiles.ASModule
+function GetAndParseModule(uri : string) : scriptfiles.CScriptModule
 {
     let asmodule = scriptfiles.GetModuleByUri(uri);
     if (!asmodule)
@@ -729,7 +729,7 @@ connection.onDefinition((_textDocumentPosition: TextDocumentPositionParams): Def
     return definitions;
 });
 
-connection.onRequest("angelscript/cppSymbol", (params: TextDocumentPositionParams) => {
+connection.onRequest("cscript/cppSymbol", (params: TextDocumentPositionParams) => {
     const asmodule = GetAndParseModule(params.textDocument.uri);
     if (!asmodule || !asmodule.resolved) return null;
     const symbol = scriptsymbols.GetCppSymbolInfo(asmodule, params.position);
@@ -738,7 +738,7 @@ connection.onRequest("angelscript/cppSymbol", (params: TextDocumentPositionParam
 });
 
 // A single semantic pass and round trip for script and native navigation.
-connection.onRequest("angelscript/navigation", (params: TextDocumentPositionParams) => {
+connection.onRequest("cscript/navigation", (params: TextDocumentPositionParams) => {
     const asmodule = GetAndParseModule(params.textDocument.uri);
     if (!asmodule?.resolved) return null;
     const definitions = scriptsymbols.GetDefinition(asmodule, params.position) || [];
@@ -747,8 +747,8 @@ connection.onRequest("angelscript/navigation", (params: TextDocumentPositionPara
     return { definitions, symbol };
 });
 
-connection.onRequest("angelscript/nativeReferences", async (params: { names: string[], cppName: string }, token) => {
-    if (LoadQueue.length) throw new ResponseError(-32801, "AngelScript workspace is still loading");
+connection.onRequest("cscript/nativeReferences", async (params: { names: string[], cppName: string }, token) => {
+    if (LoadQueue.length) throw new ResponseError(-32801, "CScript workspace is still loading");
     return FindNativeReferences(params.names, params.cppName, () => token.isCancellationRequested);
 });
 
@@ -897,7 +897,7 @@ connection.onCodeLensResolve(function (lens : CodeLens) : CodeLens{
 
 connection.onExecuteCommand(function (params : ExecuteCommandParams)
 {
-    if (params.command == "angelscript.openAssets")
+    if (params.command == "cscript.openAssets")
     {
         if (params.arguments && params.arguments[0])
         {
@@ -914,7 +914,7 @@ connection.onExecuteCommand(function (params : ExecuteCommandParams)
                 connection.window.showErrorMessage("Cannot open asset: not connected to unreal editor.");
         }
     }
-    else if (params.command == "angelscript.editAsset")
+    else if (params.command == "cscript.editAsset")
     {
         if (params.arguments && params.arguments[0])
         {
@@ -925,7 +925,7 @@ connection.onExecuteCommand(function (params : ExecuteCommandParams)
                 connection.window.showErrorMessage("Cannot edit asset: not connected to unreal editor.");
         }
     }
-    else if (params.command == "angelscript.createBlueprint")
+    else if (params.command == "cscript.createBlueprint")
     {
         if (params.arguments && params.arguments[0])
         {
@@ -993,7 +993,7 @@ async function ReplaceScriptAssetDefinition(assetName : string, assetContent : A
     {
         const result = await connection.workspace.applyEdit(edit);
         if (result.applied)
-            connection.sendNotification("angelscript/wantSave", [asset.module.displayUri]);
+            connection.sendNotification("cscript/wantSave", [asset.module.displayUri]);
         else
             connection.window.showErrorMessage("Cannot update asset: " + (result.failureReason || "the editor rejected the edit."));
     }
@@ -1003,7 +1003,7 @@ async function ReplaceScriptAssetDefinition(assetName : string, assetContent : A
     }
 }
 
-function TryResolveSymbols(asmodule : scriptfiles.ASModule) : SemanticTokens | null
+function TryResolveSymbols(asmodule : scriptfiles.CScriptModule) : SemanticTokens | null
 {
     if (CanResolveModules())
     {
@@ -1095,7 +1095,7 @@ function getModuleName(uri : string) : string
     return modulename;
 }
 
-connection.onRequest("angelscript/getAPI", (root : string) : any => {
+connection.onRequest("cscript/getAPI", (root : string) : any => {
     if (typedb.HasTypesFromUnreal())
         return api_docs.GetAPIList(root);
 
@@ -1111,7 +1111,7 @@ connection.onRequest("angelscript/getAPI", (root : string) : any => {
     return promise;
 });
 
-connection.onRequest("angelscript/getAPISearch", (filter : string) : any => {
+connection.onRequest("cscript/getAPISearch", (filter : string) : any => {
     if (typedb.HasTypesFromUnreal())
         return api_docs.GetAPISearch(filter);
 
@@ -1127,7 +1127,7 @@ connection.onRequest("angelscript/getAPISearch", (filter : string) : any => {
     return promise;
 });
 
-connection.onRequest("angelscript/getAPIDetails", (root : any) : any => {
+connection.onRequest("cscript/getAPIDetails", (root : any) : any => {
     if (typedb.HasTypesFromUnreal())
         return api_docs.GetAPIDetails(root);
 
@@ -1152,7 +1152,7 @@ connection.languages.inlineValue.on(function (params : InlineValueParams) : Arra
     return inlinevalues.ProvideInlineValues(asmodule, params.context.stoppedLocation.start);
 });
 
-function TriggerThrottledModuleParse(asmodule : scriptfiles.ASModule)
+function TriggerThrottledModuleParse(asmodule : scriptfiles.CScriptModule)
 {
     if (!asmodule.parseDelay)
     {
@@ -1240,8 +1240,8 @@ connection.onDidCloseTextDocument(function (params : DidCloseTextDocumentParams)
 connection.onDidChangeConfiguration(function (change : DidChangeConfigurationParams)
 {
     let settingsObject = change.settings as any;
-    if (settingsObject?.UnrealAngelscript)
-        ApplyConfiguration(settingsObject.UnrealAngelscript);
+    if (settingsObject?.CScript)
+        ApplyConfiguration(settingsObject.CScript);
 });
 
 connection.onFoldingRanges(params => {
@@ -1316,7 +1316,7 @@ function ApplyConfiguration(overrides: any)
     projectCodeGenerationSettings.generators = settings.projectCodeGeneration.generators;
 }
 
-function TryResolveInlayHints(asmodule : scriptfiles.ASModule, range : Range) : Array<InlayHint> | null
+function TryResolveInlayHints(asmodule : scriptfiles.CScriptModule, range : Range) : Array<InlayHint> | null
 {
     if (CanResolveModules())
     {

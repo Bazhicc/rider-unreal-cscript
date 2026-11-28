@@ -1,10 +1,10 @@
 import { FoldingRange, Position, SelectionRange } from 'vscode-languageserver';
-import { ASModule, ASScope } from './as_parser';
+import { CScriptModule, CScriptScope, CScriptStatement } from './cscript_parser';
 
 // Reuse the official parser's scopes and AST offsets, including UTF-16 document positions.
-export function foldingRanges(module: ASModule): FoldingRange[] {
+export function foldingRanges(module: CScriptModule): FoldingRange[] {
     const ranges: FoldingRange[] = [];
-    function visit(scope: ASScope) {
+    function visit(scope: CScriptScope) {
         if (scope !== module.rootscope) {
             const start = module.getPosition(scope.start_offset);
             const end = module.getPosition(scope.end_offset);
@@ -19,7 +19,7 @@ export function foldingRanges(module: ASModule): FoldingRange[] {
     return ranges;
 }
 
-export function selectionRanges(module: ASModule, positions: Position[]): SelectionRange[] {
+export function selectionRanges(module: CScriptModule, positions: Position[]): SelectionRange[] {
     return positions.map(position => {
         const offset = module.textDocument.offsetAt(position);
         const spans: [number, number][] = [[0, module.content.length]];
@@ -32,10 +32,12 @@ export function selectionRanges(module: ASModule, positions: Position[]): Select
             if (typeof node.start === 'number' && typeof node.end === 'number') add(base + node.start, base + node.end);
             if (node.children) for (const child of node.children) nodeSpans(child, base);
         }
-        function visit(scope: ASScope) {
+        function visit(scope: CScriptScope) {
             if (scope.start_offset > offset || scope.end_offset < offset) return;
             add(scope.start_offset, scope.end_offset);
-            if (scope.previous) add(scope.previous.start_offset, Math.min(scope.end_offset + 1, module.content.length));
+            const previous = scope.previous;
+            if (previous instanceof CScriptStatement || previous instanceof CScriptScope)
+                add(previous.start_offset, Math.min(scope.end_offset + 1, module.content.length));
             for (const statement of scope.statements) {
                 if (!statement || statement.start_offset > offset || statement.end_offset < offset) continue;
                 add(statement.start_offset, statement.end_offset);

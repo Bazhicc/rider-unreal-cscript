@@ -15,9 +15,9 @@ using JetBrains.ReSharper.Psi.Search;
 using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.Util;
 
-namespace ReSharperPlugin.UnrealAngelscript;
+namespace ReSharperPlugin.CScript;
 
-// Adds AS results to the existing native search, including Show Usages. No additional target/action.
+// Adds CScript results to the existing native search, including Show Usages. No additional target/action.
 [PsiComponent(Instantiation.DemandAnyThreadSafe)]
 public sealed class NativeUsageSearcherFactory(ISolution solution, DocumentManager documents) : DomainSpecificSearcherFactoryBase
 {
@@ -81,7 +81,7 @@ internal sealed class NativeUsageSearcher(NativeUsageQuery[] queries,
         {
             foreach (var (source, range) in fetch(query))
             {
-                if (source is null) { Logger.GetLogger<NativeUsageSearcher>().Warn("AS file has no native project source: " + range.Path); continue; }
+                if (source is null) { Logger.GetLogger<NativeUsageSearcher>().Warn("CScript file has no native project source: " + range.Path); continue; }
                 if (factory.CreateSearchDomain(source).Intersect(searchDomain).IsEmpty) continue;
                 if (!usages.TryGetValue(source, out var ranges)) usages[source] = ranges = [];
                 if (!ranges.Contains(range)) ranges.Add(range);
@@ -100,7 +100,7 @@ internal sealed record BridgeEndpoint(string Url, string Token)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static BridgeEndpoint? Read(string root)
     {
-        var path = System.IO.Path.Combine(root, ".idea", "angelscript-native-bridge.json");
+        var path = System.IO.Path.Combine(root, ".idea", "cscript-native-bridge.json");
         try { return JsonSerializer.Deserialize<BridgeEndpoint>(File.ReadAllText(path), Json); }
         catch (IOException) { return null; }
         catch (JsonException) { return null; }
@@ -124,8 +124,8 @@ internal sealed record BridgeEndpoint(string Url, string Token)
             response.EnsureSuccessStatusCode();
             return response.Content.ReadFromJsonAsync<BridgeResponse>(Json).GetAwaiter().GetResult()?.Usages ?? [];
         }
-        catch (HttpRequestException exception) { Logger.GetLogger<BridgeEndpoint>().Warn(exception, "AngelScript native usage bridge failed"); return []; }
-        catch (TaskCanceledException exception) { Logger.GetLogger<BridgeEndpoint>().Warn(exception, "AngelScript native usage bridge timed out"); return []; }
+        catch (HttpRequestException exception) { Logger.GetLogger<BridgeEndpoint>().Warn(exception, "CScript native usage bridge failed"); return []; }
+        catch (TaskCanceledException exception) { Logger.GetLogger<BridgeEndpoint>().Warn(exception, "CScript native usage bridge timed out"); return []; }
         finally { cancellation.Cancel(); }
     }
 }

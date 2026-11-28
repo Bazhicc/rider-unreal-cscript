@@ -1,8 +1,10 @@
 # Rider 1.9.4-rider.6 功能恢复验证
 
+> 命名说明：本文的项目说明已统一为 CScript。带哈希的历史安装包、历史日志中的路径、第三方来源及 UE 实际接口名称保留当时原名；当前构建包为 `build/distributions/CScript-<version>.zip`。
+
 本文件保留 `.6` 的历史验证证据；当前 `.7` 已将完整原生解析器与 PSI 迁移为 Kotlin，见 [Kotlin 迁移记录](KOTLIN_MIGRATION.md)。
 
-后续更新（2026-10-18，1.0.0）：Rider 插件已移除 TextMate 依赖和语法包。编辑器、颜色预览及 LSP 语义分类统一使用原生配色；下文的 TextMate 内容仅记录早期方案，当前验证见 `AngelscriptColorSchemeTest` 和 `AngelscriptHighlightingTest`。
+后续更新（2026-10-18，1.0.0）：Rider 插件已移除 TextMate 依赖和语法包。编辑器、颜色预览及 LSP 语义分类统一使用原生配色；下文的 TextMate 内容仅记录早期方案，当前验证见 `CScriptColorSchemeTest` 和 `CScriptHighlightingTest`。
 
 执行日期：2026-10-11。环境：Windows，Rider 2026.1.3，build `261.25134.178`。
 本次使用独立 Rider 沙箱打开 `build/rider-goto-fixture`，没有替换用户日常 Rider 的插件，也没有启动 UE。
@@ -14,8 +16,8 @@
 现在恢复 BNF/Flex 及其生成的 Java PSI，手写集成继续使用 Kotlin，保留 `.5` 的 LSP、调试、格式化与协议改进。
 
 恢复解析器后，实际 Rider 日志又揭示第二个根因：`.as` 的 PSI 语言仍是 `textmate`。
-`TextMateBackedFileType` 让 Rider 使用 TextMate 的文件视图，跳过 AngelScript 原生 PSI，
-声明跳转处理器也因为语言不匹配提前退出。移除该标记后，日志确认语言为 `AngelScript`；
+`TextMateBackedFileType` 让 Rider 使用 TextMate 的文件视图，跳过 CScript 原生 PSI，
+声明跳转处理器也因为语言不匹配提前退出。移除该标记后，日志确认语言为 `CScript`；
 官方 TextMate 语法通过独立的编辑器高亮入口保留。新增回归断言防止重新引入该标记。
 临时导航探针日志已从最终源码移除。
 
@@ -52,7 +54,7 @@ COMMENT token 与节点冲突，保留冒号/等号命名参数，并补齐官�
 | 悬停/快速文档 | `Ctrl+Q` 正确显示 `int Local`。 |
 
 探针证据位于本机 `.intellijPlatform/sandbox/RD-2026.1.3/log/idea.log`，
-其中 01:00 的旧状态为 `language=textmate`，01:05 起为 `language=AngelScript`。
+其中 01:00 的旧状态为 `language=textmate`，01:05 起为 `language=CScript`。
 沙箱操作已完成并退出；首次最终构建因运行中的沙箱锁定插件 JAR 而失败，退出后重新构建。
 该次失败日志保留在 `build/psi-restore-locked-sandbox.log`。
 

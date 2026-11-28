@@ -1,12 +1,12 @@
 import * as typedb from './database';
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 
 import {
     Position, TypeHierarchyItem, SymbolKind,
     Range,
 } from 'vscode-languageserver/node';
 
-export function PrepareTypeHierarchy(asmodule : scriptfiles.ASModule, position : Position) : TypeHierarchyItem[]
+export function PrepareTypeHierarchy(asmodule : scriptfiles.CScriptModule, position : Position) : TypeHierarchyItem[]
 {
     let findSymbol = asmodule.getSymbolAtOrBefore(asmodule.getOffset(position));
     if (!findSymbol)
@@ -15,8 +15,8 @@ export function PrepareTypeHierarchy(asmodule : scriptfiles.ASModule, position :
     let dbtype : typedb.DBType = null;
     switch (findSymbol.type)
     {
-        case scriptfiles.ASSymbolType.Typename:
-        case scriptfiles.ASSymbolType.Namespace:
+        case scriptfiles.CScriptSymbolType.Typename:
+        case scriptfiles.CScriptSymbolType.Namespace:
         {
             dbtype = typedb.GetTypeByName(findSymbol.symbol_name);
         }

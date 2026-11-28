@@ -240,6 +240,8 @@ export class DBMethod implements DBSymbol
     isOverride : boolean = false;
     isDefaultsOnly : boolean = false;
     isLocal : boolean = false;
+    isDeleted : boolean = false;
+    isExplicit : boolean = false;
     id : number = NextMethodId++;
     containingType : DBType = null;
     namespace : DBNamespace = null;
@@ -2061,7 +2063,7 @@ export function ParseTemplateType(typename : string) : { base: string, subtypes:
     }
     return null;
 }
-export function ReplaceTemplateType(typename : string, templateTypes : Array<string>, actualTypes : Array<string>)
+export function ReplaceTemplateType(typename : string, templateTypes : Array<string>, actualTypes : Array<string>) : string
 {
     let cleanType = CleanTypeName(typename);
     for (let i = 0; i < templateTypes.length; ++i)
@@ -2476,6 +2478,7 @@ export function AddPrimitiveTypes(floatIsFloat64 : boolean)
     PrimitiveAliases.set("int16", "int16");
     PrimitiveAliases.set("uint16", "uint16");
     PrimitiveAliases.set("bool", "bool");
+    PrimitiveAliases.set("char", "char");
 
     if (DatabaseFloatIsFloat64)
         PrimitiveAliases.set("float", "float64");
@@ -2491,6 +2494,23 @@ export function AddPrimitiveTypes(floatIsFloat64 : boolean)
         let dbtype = new DBType().initEmpty(primtype);
         dbtype.isPrimitive = true;
         AddUnrealTypeToDatabase(null, dbtype);
+    }
+    // Mirror the comparison category types and constants registered by Bind_ComparisonCategories.cpp.
+    const standard = LookupNamespace(null, 'std') || DeclareNamespace(null, 'std', new DBNamespaceDeclaration());
+    for (const name of ['strong_ordering', 'weak_ordering', 'partial_ordering']) {
+        if (!LookupType(standard, name)) {
+            const type = new DBType().initEmpty(name);
+            type.isStruct = true;
+            AddUnrealTypeToDatabase(standard, type);
+        }
+        const constants = LookupNamespace(standard, name) || DeclareNamespace(standard, name, new DBNamespaceDeclaration());
+        const names = ['less', 'equivalent', 'greater', ...(name == 'strong_ordering' ? ['equal'] : name == 'partial_ordering' ? ['unordered'] : [])];
+        for (const member of names) {
+            if (constants.findFirstSymbol(member, DBAllowSymbol.Properties)) continue;
+            const property = new DBProperty();
+            property.name = member; property.typename = 'const std::' + name;
+            constants.addSymbol(property);
+        }
     }
 }
 

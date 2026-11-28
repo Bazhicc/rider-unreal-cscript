@@ -1,6 +1,6 @@
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as typedb from './database';
-import { node_types } from './as_parser';
+import { node_types } from './cscript_parser';
 import { Range, Location, Position, Command, MarkedString, InlayHint, InlayHintLabelPart, InlayHintKind } from "vscode-languageserver";
 
 export interface InlayHintSettings
@@ -44,7 +44,7 @@ export function GetInlayHintSettings() : InlayHintSettings
     return InlayHintSettings;
 }
 
-export function GetInlayHintsForRange(asmodule : scriptfiles.ASModule, range : Range) : Array<InlayHint>
+export function GetInlayHintsForRange(asmodule : scriptfiles.CScriptModule, range : Range) : Array<InlayHint>
 {
     if (!InlayHintSettings.inlayHintsEnabled)
         return [];
@@ -58,7 +58,7 @@ export function GetInlayHintsForRange(asmodule : scriptfiles.ASModule, range : R
     return hints;
 }
 
-export function GetInlayHintsForScope(scope : scriptfiles.ASScope, start_offset : number, end_offset : number, hints : Array<InlayHint>)
+export function GetInlayHintsForScope(scope : scriptfiles.CScriptScope, start_offset : number, end_offset : number, hints : Array<InlayHint>)
 {
     // Check all statements that are within the range
     for (let statement of scope.statements)
@@ -326,7 +326,7 @@ function AreParameterNamesEqual(func : typedb.DBMethod, otherFunc : typedb.DBMet
     return true;
 }
 
-export function GetInlayHintsForNode(scope : scriptfiles.ASScope, statement : scriptfiles.ASStatement, node : any, hints : Array<InlayHint>)
+export function GetInlayHintsForNode(scope : scriptfiles.CScriptScope, statement : scriptfiles.CScriptStatement, node : any, hints : Array<InlayHint>)
 {
     if (!node)
         return;

@@ -1,10 +1,11 @@
+import * as scriptoperators from './operators';
 import {
     CompletionItem, CompletionItemKind, Position, MarkupContent, MarkupKind,
     SignatureHelp, SignatureInformation, ParameterInformation, Range, TextEdit,
     CompletionItemLabelDetails, Command, WorkspaceEdit, InsertTextFormat
 } from 'vscode-languageserver/node';
 import * as typedb from './database';
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as specifiers from './specifiers';
 import { FormatFunctionDocumentation, FormatPropertyDocumentation } from './documentation';
 import * as path from 'path';
@@ -104,9 +105,9 @@ namespace Sort
 
 class CompletionContext
 {
-    scope: scriptfiles.ASScope = null;
-    statement: scriptfiles.ASStatement = null;
-    baseStatement: scriptfiles.ASStatement = null;
+    scope: scriptfiles.CScriptScope = null;
+    statement: scriptfiles.CScriptStatement = null;
+    baseStatement: scriptfiles.CScriptStatement = null;
     completeOffset : number = -1;
 
     completingSymbol: string = null;
@@ -144,12 +145,12 @@ class CompletionContext
     maybeTypename: boolean = false;
     typenameExpected : string = null
 
-    subOuterStatement: scriptfiles.ASStatement = null;
+    subOuterStatement: scriptfiles.CScriptStatement = null;
     subOuterFunctions: Array<typedb.DBMethod> = null;
     subOuterArgumentIndex: number = -1;
-    fullOuterStatement: scriptfiles.ASStatement = null;
+    fullOuterStatement: scriptfiles.CScriptStatement = null;
 
-    leftStatement : scriptfiles.ASStatement = null;
+    leftStatement : scriptfiles.CScriptStatement = null;
     leftType : typedb.DBType = null;
     outerAssignIdentifier : string = null;
 
@@ -191,7 +192,7 @@ class CompletionArguments
     nodesForPositionalArguments: Array<any> = [];
 };
 
-export function Complete(asmodule: scriptfiles.ASModule, position: Position): Array<CompletionItem>
+export function Complete(asmodule: scriptfiles.CScriptModule, position: Position): Array<CompletionItem>
 {
     if (!asmodule)
         return null;
@@ -276,7 +277,7 @@ export function Complete(asmodule: scriptfiles.ASModule, position: Position): Ar
     // Search for completions in all global and real types we are looking in
     for (let dbtype of searchTypes)
     {
-        let showEvents = !context.scope || context.scope.scopetype != scriptfiles.ASScopeType.Class || !insideType;
+        let showEvents = !context.scope || context.scope.scopetype != scriptfiles.CScriptScopeType.Class || !insideType;
         AddCompletionsFromType(context, dbtype, completions, showEvents);
     }
 
@@ -295,7 +296,7 @@ export function Complete(asmodule: scriptfiles.ASModule, position: Position): Ar
         AddCompletionsFromCallSignature(context, completions);
 
     // Check for snippet completions for method overrides
-    if (context.scope && context.scope.scopetype == scriptfiles.ASScopeType.Class
+    if (context.scope && context.scope.scopetype == scriptfiles.CScriptScopeType.Class
         && !context.isRightExpression && !context.isSubExpression && !context.isInsideType) {
         AddMethodOverrideSnippets(context, completions, position);
     }
@@ -523,7 +524,7 @@ function ScoreMethodOverload(context: CompletionContext, func: typedb.DBMethod, 
     return [score, activeArg];
 }
 
-export function SortMethodsBasedOnArgumentTypes(methods: Array<typedb.DBMethod>, asmodule: scriptfiles.ASModule, offset: number)
+export function SortMethodsBasedOnArgumentTypes(methods: Array<typedb.DBMethod>, asmodule: scriptfiles.CScriptModule, offset: number)
 {
     let context = GenerateCompletionContext(asmodule, offset - 1);
     let argContext = GenerateCompletionArguments(context);
@@ -550,7 +551,7 @@ export function SortMethodsBasedOnArgumentTypes(methods: Array<typedb.DBMethod>,
         methods.push(func);
 }
 
-export function GetDetermineTypeFromArguments(asmodule : scriptfiles.ASModule, offset : number, argumentIndex : number) : typedb.DBType
+export function GetDetermineTypeFromArguments(asmodule : scriptfiles.CScriptModule, offset : number, argumentIndex : number) : typedb.DBType
 {
     if (argumentIndex < 0)
         return null;
@@ -566,7 +567,7 @@ export function GetDetermineTypeFromArguments(asmodule : scriptfiles.ASModule, o
     return null;
 }
 
-export function Signature(asmodule: scriptfiles.ASModule, position: Position): SignatureHelp
+export function Signature(asmodule: scriptfiles.CScriptModule, position: Position): SignatureHelp
 {
     if (!asmodule)
         return null;
@@ -728,7 +729,7 @@ function AddCompletionsFromCallSignature(context: CompletionContext, completions
                         label: complStr,
                         documentation: <MarkupContent>{
                             kind: MarkupKind.Markdown,
-                            value: "```angelscript_snippet\n" + complStr + "\n\n```"
+                            value: "```cscript_snippet\n" + complStr + "\n\n```"
                         },
                         kind: CompletionItemKind.Snippet,
                         sortText: Sort.Snippet,
@@ -736,85 +737,7 @@ function AddCompletionsFromCallSignature(context: CompletionContext, completions
                 }
             }
         }
-        else
-        {
-            let argumentNames = [];
-            for (let func of context.subOuterFunctions)
-            {
-                // Check if this is a valid overload to be completing arguments of,
-                // or if it's already excluded from previous arguments.
-                let argumentIndex = context.subOuterArgumentIndex;
-                let argumentOffset = 0;
 
-                if (func.isMixin)
-                {
-                    argumentOffset = 1;
-                    argumentIndex += 1;
-                }
-
-                let overloadIsValid = true;
-                for (let usedName of argContext.usedArgumentNames)
-                {
-                    let foundArg = -1;
-                    for (let argIndex = argumentOffset; argIndex < func.args.length; ++argIndex)
-                    {
-                        if (func.args[argIndex].name == usedName)
-                        {
-                            foundArg = argIndex;
-                            break;
-                        }
-                    }
-
-                    if (foundArg == -1)
-                    {
-                        overloadIsValid = false;
-                        break;
-                    }
-                }
-
-                if (!overloadIsValid)
-                    continue;
-
-                for (let i = 0; i < func.args.length; ++i)
-                {
-                    let arg = func.args[i];
-
-                    if (argumentIndex < argContext.nodesForPositionalArguments.length)
-                    {
-                        if (i < argumentIndex)
-                            continue;
-                    }
-                    else
-                    {
-                        if (i < argContext.nodesForPositionalArguments.length)
-                            continue;
-                    }
-
-                    // Skip named arguments we've already seen
-                    if (argContext.usedArgumentNames.indexOf(arg.name) != -1)
-                        continue;
-                    if (argumentNames.indexOf(arg.name) != -1)
-                        continue;
-
-                    let complStr = arg.name+" =";
-                    if (CanCompleteTo(context, complStr))
-                    {
-                        completions.push({
-                            label: complStr,
-                            insertText: complStr+" ",
-                            documentation: <MarkupContent> {
-                                kind: MarkupKind.Markdown,
-                                value: "```angelscript_snippet\n"+complStr+"\n\n```"
-                            },
-                            kind: CompletionItemKind.Snippet,
-                            sortText: Sort.Snippet,
-                        });
-                    }
-
-                    argumentNames.push(arg.name);
-                }
-            }
-        }
     }
 }
 
@@ -929,37 +852,37 @@ function AddCompletionsFromUnrealMacro(context : CompletionContext, completions 
             let isPropertySpec = false;
             if (/[\r\n\s]*UPROPERTY\s*\(.*\)[\r\n\s]*$/.test(context.baseStatement.content))
             {
-                subspecifiers.push(specifiers.ASPropertySubSpecifiers);
+                subspecifiers.push(specifiers.CScriptPropertySubSpecifiers);
                 isPropertySpec = true;
             }
             else if (/[\r\n\s]*UFUNCTION\s*\(.*\)[\r\n\s]*$/.test(context.baseStatement.content))
             {
-                subspecifiers.push(specifiers.ASFunctionSubSpecifiers);
+                subspecifiers.push(specifiers.CScriptFunctionSubSpecifiers);
             }
             else if (/[\r\n\s]*UCLASS\s*\(.*\)[\r\n\s]*$/.test(context.baseStatement.content))
             {
-                subspecifiers.push(specifiers.ASClassSubSpecifiers);
+                subspecifiers.push(specifiers.CScriptClassSubSpecifiers);
             }
             else if (/[\r\n\s]*USTRUCT\s*\(.*\)[\r\n\s]*$/.test(context.baseStatement.content))
             {
-                subspecifiers.push(specifiers.ASStructSubSpecifiers);
+                subspecifiers.push(specifiers.CScriptStructSubSpecifiers);
             }
             else if (isInsideMacro && /^\s*UPROPERTY\s*\(/.test(macroContent))
             {
-                subspecifiers.push(specifiers.ASPropertySubSpecifiers);
+                subspecifiers.push(specifiers.CScriptPropertySubSpecifiers);
                 isPropertySpec = true;
             }
             else if (isInsideMacro && /^\s*UFUNCTION\s*\(/.test(macroContent))
             {
-                subspecifiers.push(specifiers.ASFunctionSubSpecifiers);
+                subspecifiers.push(specifiers.CScriptFunctionSubSpecifiers);
             }
             else if (isInsideMacro && /^\s*UCLASS\s*\(/.test(macroContent))
             {
-                subspecifiers.push(specifiers.ASClassSubSpecifiers);
+                subspecifiers.push(specifiers.CScriptClassSubSpecifiers);
             }
             else if (isInsideMacro && /^\s*USTRUCT\s*\(/.test(macroContent))
             {
-                subspecifiers.push(specifiers.ASStructSubSpecifiers);
+                subspecifiers.push(specifiers.CScriptStructSubSpecifiers);
             }
 
             let foundSubSpecifier = false;
@@ -1023,44 +946,44 @@ function AddCompletionsFromUnrealMacro(context : CompletionContext, completions 
 
         if (/^\s*UCLASS\s*$/.test(context.subOuterStatement.content))
         {
-            AddCompletionsFromSpecifiers(context, specifiers.ASClassSpecifiers, completions);
+            AddCompletionsFromSpecifiers(context, specifiers.CScriptClassSpecifiers, completions);
             return true;
         }
 
         if (/^\s*USTRUCT\s*$/.test(context.subOuterStatement.content))
         {
-            AddCompletionsFromSpecifiers(context, specifiers.ASStructSpecifiers, completions);
+            AddCompletionsFromSpecifiers(context, specifiers.CScriptStructSpecifiers, completions);
             return true;
         }
 
         if (/^\s*UPROPERTY\s*$/.test(context.subOuterStatement.content))
         {
-            AddCompletionsFromSpecifiers(context, specifiers.ASPropertySpecifiers, completions);
+            AddCompletionsFromSpecifiers(context, specifiers.CScriptPropertySpecifiers, completions);
 
             if (context.scope)
             {
                 let dbtype = context.scope.getDatabaseType();
                 if (dbtype && dbtype.inheritsFrom("AActor"))
-                    AddCompletionsFromSpecifiers(context, specifiers.ASPropertySpecifiersForActors, completions);
+                    AddCompletionsFromSpecifiers(context, specifiers.CScriptPropertySpecifiersForActors, completions);
                 if (dbtype && dbtype.inheritsFrom("UWidget"))
-                    AddCompletionsFromSpecifiers(context, specifiers.ASPropertySpecifiersForWidgets, completions);
+                    AddCompletionsFromSpecifiers(context, specifiers.CScriptPropertySpecifiersForWidgets, completions);
             }
 
-            if (scriptfiles.GetScriptSettings().useAngelscriptHaze)
-                AddCompletionsFromSpecifiers(context, specifiers.ASPropertySpecifiers_HAZE, completions);
+            if (scriptfiles.GetScriptSettings().useCScriptHaze)
+                AddCompletionsFromSpecifiers(context, specifiers.CScriptPropertySpecifiers_HAZE, completions);
             else
-                AddCompletionsFromSpecifiers(context, specifiers.ASPropertySpecifiers_NO_HAZE, completions);
+                AddCompletionsFromSpecifiers(context, specifiers.CScriptPropertySpecifiers_NO_HAZE, completions);
             return true;
         }
 
         if (/^\s*UFUNCTION\s*$/.test(context.subOuterStatement.content))
         {
-            AddCompletionsFromSpecifiers(context, specifiers.ASFunctionSpecifiers, completions);
+            AddCompletionsFromSpecifiers(context, specifiers.CScriptFunctionSpecifiers, completions);
 
-            if (scriptfiles.GetScriptSettings().useAngelscriptHaze)
-                AddCompletionsFromSpecifiers(context, specifiers.ASFunctionSpecifiers_HAZE, completions);
+            if (scriptfiles.GetScriptSettings().useCScriptHaze)
+                AddCompletionsFromSpecifiers(context, specifiers.CScriptFunctionSpecifiers_HAZE, completions);
             else
-                AddCompletionsFromSpecifiers(context, specifiers.ASFunctionSpecifiers_NO_HAZE, completions);
+                AddCompletionsFromSpecifiers(context, specifiers.CScriptFunctionSpecifiers_NO_HAZE, completions);
             return true;
         }
     }
@@ -1073,8 +996,8 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
     let inFunctionBody = !context.scope || context.scope.isInFunctionBody();
 
     let scopeType = context.scope ? context.scope.getParentType() : null;
-    let isInClass = (context.scope && context.scope.scopetype == scriptfiles.ASScopeType.Class) && scopeType && !scopeType.isStruct;
-    let isInStruct = (context.scope && context.scope.scopetype == scriptfiles.ASScopeType.Class) && scopeType && scopeType.isStruct;
+    let isInClass = (context.scope && context.scope.scopetype == scriptfiles.CScriptScopeType.Class) && scopeType && !scopeType.isStruct;
+    let isInStruct = (context.scope && context.scope.scopetype == scriptfiles.CScriptScopeType.Class) && scopeType && scopeType.isStruct;
 
     let isInSwitch = false;
     let isInLoop = false;
@@ -1082,7 +1005,7 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
     let checkScope = context.scope;
     while (checkScope)
     {
-        if (checkScope.previous && checkScope.previous instanceof scriptfiles.ASStatement)
+        if (checkScope.previous && checkScope.previous instanceof scriptfiles.CScriptStatement)
         {
             let heading = checkScope.previous;
             if (heading.ast)
@@ -1102,7 +1025,7 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
             }
         }
 
-        if (checkScope.element_head && checkScope.element_head instanceof scriptfiles.ASStatement)
+        if (checkScope.element_head && checkScope.element_head instanceof scriptfiles.CScriptStatement)
         {
             let heading = checkScope.element_head;
             if (heading.ast)
@@ -1172,7 +1095,7 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
             }
         }
 
-        if (isInClass || isInSwitch)
+        if (isInSwitch)
         {
             if (CanCompleteTo(context, "default"))
             {
@@ -1186,16 +1109,16 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
         }
     }
 
-    if ((!context.scope || context.scope.scopetype == scriptfiles.ASScopeType.Global || context.scope.scopetype == scriptfiles.ASScopeType.Namespace)
+    if ((!context.scope || context.scope.scopetype == scriptfiles.CScriptScopeType.Global || context.scope.scopetype == scriptfiles.CScriptScopeType.Namespace)
         && (!context.isSubExpression && !context.isRightExpression))
     {
         AddCompletionsFromKeywordList(context, [
-            "delegate", "event", "class", "struct",
-            "property"
+            "class", "struct", "enum", "namespace", "static", "using",
+            "DECLARE_DYNAMIC_DELEGATE", "DECLARE_DYNAMIC_MULTICAST_DELEGATE"
         ], completions);
 
         if (context.baseStatement && context.baseStatement.next
-            && context.baseStatement.next instanceof scriptfiles.ASStatement
+            && context.baseStatement.next instanceof scriptfiles.CScriptStatement
             && context.baseStatement.next.ast
         )
         {
@@ -1336,13 +1259,13 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
         }
     }
 
-    if ((context.scope && context.scope.scopetype == scriptfiles.ASScopeType.Class)
+    if ((context.scope && context.scope.scopetype == scriptfiles.CScriptScopeType.Class)
         || (context.baseStatement && context.baseStatement.ast && context.baseStatement.ast.type == scriptfiles.node_types.FunctionDecl && context.scope.getParentType()))
     {
         if (!context.isRightExpression && !context.isSubExpression)
         {
             AddCompletionsFromKeywordList(context, [
-                "override", "final", "property", "private", "protected", "access"
+                "override", "final", "virtual", "explicit", "public:", "private:", "protected:", "using"
             ], completions);
 
             if (CanCompleteToOnlyStart(context, "UPROPERTY"))
@@ -1431,13 +1354,13 @@ function AddCompletionsFromKeywords(context : CompletionContext, completions : A
             }
         }
     }
-    else if((context.scope && context.scope.scopetype == scriptfiles.ASScopeType.Global || context.scope.scopetype == scriptfiles.ASScopeType.Namespace)
+    else if((context.scope && context.scope.scopetype == scriptfiles.CScriptScopeType.Global || context.scope.scopetype == scriptfiles.CScriptScopeType.Namespace)
         || (context.baseStatement && context.baseStatement.ast && context.baseStatement.ast.type == scriptfiles.node_types.FunctionDecl && !context.scope.getParentType()))
     {
         if (!context.isRightExpression && !context.isSubExpression)
         {
             AddCompletionsFromKeywordList(context, [
-                "mixin", "property",
+                "static",
             ], completions)
 
             if (CanCompleteToOnlyStart(context, "UFUNCTION"))
@@ -1544,7 +1467,7 @@ export function AddCompletionsFromClassKeywords(context : CompletionContext, com
     }
 }
 
-export function AddCompletionsFromLocalVariables(context : CompletionContext, scope : scriptfiles.ASScope, completions : Array<CompletionItem>)
+export function AddCompletionsFromLocalVariables(context : CompletionContext, scope : scriptfiles.CScriptScope, completions : Array<CompletionItem>)
 {
     for (let asvar of scope.variables)
     {
@@ -1848,7 +1771,7 @@ export function AddCompletionsFromType(context : CompletionContext, curtype : ty
 
                 compl.command = <Command> {
                     title: "",
-                    command: "angelscript.paren",
+                    command: "cscript.paren",
                 };
 
                 if (func.returnType && func.returnType != "void")
@@ -1868,6 +1791,7 @@ export function AddCompletionsFromType(context : CompletionContext, curtype : ty
         else if (symbol instanceof typedb.DBType)
         {
             let dbtype : typedb.DBType = symbol;
+            if (["float32", "float64", "TCHAR", "wchar_t"].includes(dbtype.name)) return;
 
             // Ignore template instantations for completion
             if (dbtype.isTemplateInstantiation)
@@ -2142,7 +2066,7 @@ export function AddMixinCompletions(context : CompletionContext, completions : A
 
                     compl.command = <Command> {
                         title: "",
-                        command: "angelscript.paren",
+                        command: "cscript.paren",
                     };
 
                     if (context.isTypeExpected(sym.returnType))
@@ -2281,7 +2205,7 @@ function GetTypenamePriority(context : CompletionContext, type : typedb.DBType) 
 
 function GetNamespacePriority(context : CompletionContext, namespace : typedb.DBNamespace) : string
 {
-    if (context.scope && context.scope.scopetype == scriptfiles.ASScopeType.Class)
+    if (context.scope && context.scope.scopetype == scriptfiles.CScriptScopeType.Class)
         return Sort.Namespace_Unexpected;
     if (CommonNamespaces.has(namespace.name))
         return Sort.Typename_Common;
@@ -2298,7 +2222,7 @@ function GetNamespacePriority(context : CompletionContext, namespace : typedb.DB
     return Sort.Typename;
 }
 
-function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : number) : CompletionContext
+function GenerateCompletionContext(asmodule : scriptfiles.CScriptModule, offset : number) : CompletionContext
 {
     let context = new CompletionContext();
 
@@ -2362,7 +2286,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
 
     // Try to parse each candidate in the scope
     //  In reverse order, we prefer the longest candidate
-    context.statement = new scriptfiles.ASStatement();
+    context.statement = new scriptfiles.CScriptStatement();
     for (let i = candidates.length-1; i >= 0; --i)
     {
         let candidate = candidates[i];
@@ -2382,10 +2306,10 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
 
         // Inside a default statement, we always parse as if it's a code block
         if (context.baseStatement && context.baseStatement.ast && context.baseStatement.ast.type == scriptfiles.node_types.DefaultStatement)
-            baseType = scriptfiles.ASScopeType.Code;
+            baseType = scriptfiles.CScriptScopeType.Code;
         // Candidates that are right expressions are always code snippets
         if (context.isRightExpression)
-            baseType = scriptfiles.ASScopeType.Code;
+            baseType = scriptfiles.CScriptScopeType.Code;
 
         scriptfiles.ParseStatement(baseType, context.statement);
 
@@ -2397,8 +2321,8 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
         }
 
         // Try to parse as an expression snippet instead
-        if (!context.statement.ast && baseType != scriptfiles.ASScopeType.Code)
-            scriptfiles.ParseStatement(scriptfiles.ASScopeType.Code, context.statement);
+        if (!context.statement.ast && baseType != scriptfiles.CScriptScopeType.Code)
+            scriptfiles.ParseStatement(scriptfiles.CScriptScopeType.Code, context.statement);
 
         if (!context.statement.ast)
             continue;
@@ -2433,7 +2357,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
 
             // Try to parse as an expression snippet instead
             if (!context.statement.ast)
-                scriptfiles.ParseStatement(scriptfiles.ASScopeType.Code, context.statement);
+                scriptfiles.ParseStatement(scriptfiles.CScriptScopeType.Code, context.statement);
 
             if (!context.statement.ast)
                 continue;
@@ -2449,7 +2373,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
     if (subExprOffset != -1)
     {
         context.isSubExpression = true;
-        context.subOuterStatement = new scriptfiles.ASStatement();
+        context.subOuterStatement = new scriptfiles.CScriptStatement();
         context.subOuterArgumentIndex = argumentIndex;
 
         let subCandidates = ExtractExpressionPreceding(content, subExprOffset, ignoreTable);
@@ -2466,14 +2390,14 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
 
             // Inside a default statement, we always parse as if it's a code block
             if (context.baseStatement && context.baseStatement.ast && context.baseStatement.ast.type == scriptfiles.node_types.DefaultStatement)
-                baseType = scriptfiles.ASScopeType.Code;
+                baseType = scriptfiles.CScriptScopeType.Code;
 
             // Try to parse as a proper statement in the scope
             scriptfiles.ParseStatement(baseType, context.subOuterStatement);
 
             // Try to parse as an expression snippet instead
             if (!context.subOuterStatement.ast)
-                scriptfiles.ParseStatement(scriptfiles.ASScopeType.Code, context.subOuterStatement);
+                scriptfiles.ParseStatement(scriptfiles.CScriptScopeType.Code, context.subOuterStatement);
 
             if (!context.subOuterStatement.ast)
                 continue;
@@ -2493,7 +2417,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
                     && (!context.baseStatement
                         || !context.baseStatement.ast
                         || context.baseStatement.ast.type != scriptfiles.node_types.FunctionDecl
-                        || !(context.baseStatement.next instanceof scriptfiles.ASScope)))
+                        || !(context.baseStatement.next instanceof scriptfiles.CScriptScope)))
                 {
                     if (context.subOuterStatement.ast.name || !context.scope.isInFunctionBody())
                     {
@@ -2524,7 +2448,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
                 subEndOffset+1
             );
 
-            context.fullOuterStatement = new scriptfiles.ASStatement();
+            context.fullOuterStatement = new scriptfiles.CScriptStatement();
             context.fullOuterStatement.content = entireExpression
             context.fullOuterStatement.ast = null;
             context.fullOuterStatement.end_offset = context.subOuterStatement.start_offset;
@@ -2535,7 +2459,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
 
             // Try to parse as an expression snippet instead
             if (!context.fullOuterStatement.ast)
-                scriptfiles.ParseStatement(scriptfiles.ASScopeType.Code, context.fullOuterStatement);
+                scriptfiles.ParseStatement(scriptfiles.CScriptScopeType.Code, context.fullOuterStatement);
         }
     }
 
@@ -2615,7 +2539,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
         && (context.rightOperator != "=" || !context.isSubExpression))
     {
         // Parse the statement in front of the operator sign to get its type
-        context.leftStatement = new scriptfiles.ASStatement();
+        context.leftStatement = new scriptfiles.CScriptStatement();
         let assignLeftOffset = context.statement.start_offset - 1 - contentOffset - context.rightOperator.length;
 
         // If we parsed the statement as a binary operator we should read the left side of the binary operation
@@ -2631,7 +2555,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
             context.leftStatement.end_offset = assignLeftOffset + 1 + contentOffset;
             context.leftStatement.start_offset = context.leftStatement.end_offset - candidate.code.length;
 
-            scriptfiles.ParseStatement(scriptfiles.ASScopeType.Code, context.leftStatement);
+            scriptfiles.ParseStatement(scriptfiles.CScriptScopeType.Code, context.leftStatement);
 
             if (!context.leftStatement.ast && context.scope)
                 scriptfiles.ParseStatement(context.scope.scopetype, context.leftStatement);
@@ -2696,7 +2620,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
                 let overloadMethod = scriptfiles.GetOverloadMethodForOperator(context.rightOperator);
                 if (overloadMethod)
                 {
-                    let overloadFunc = context.leftType.findFirstSymbol(overloadMethod, typedb.DBAllowSymbol.Functions);
+                    let overloadFunc = scriptoperators.methods(context.leftType, overloadMethod)[0];
                     if (overloadFunc instanceof typedb.DBMethod)
                     {
                         if (overloadFunc.args && overloadFunc.args.length >= 1)
@@ -2807,7 +2731,7 @@ function GenerateCompletionContext(asmodule : scriptfiles.ASModule, offset : num
         if (context.scope)
         {
             let prevStatement = context.scope.previous;
-            if (prevStatement instanceof scriptfiles.ASStatement)
+            if (prevStatement instanceof scriptfiles.CScriptStatement)
             {
                 if (prevStatement.ast && prevStatement.ast.type == scriptfiles.node_types.SwitchStatement)
                 {
@@ -3774,7 +3698,7 @@ function ScanOffsetEndOfOuterExpression(content : string, offset : number, ignor
     return -1;
 }
 
-function isEditScope(inScope : scriptfiles.ASScope) : boolean
+function isEditScope(inScope : scriptfiles.CScriptScope) : boolean
 {
     if (!inScope)
         return false;
@@ -3785,11 +3709,11 @@ function isEditScope(inScope : scriptfiles.ASScope) : boolean
         if (!dbFunc || dbFunc.name != "ConstructionScript")
             return false;
     }
-    else if (inScope.scopetype == scriptfiles.ASScopeType.LiteralAsset)
+    else if (inScope.scopetype == scriptfiles.CScriptScopeType.LiteralAsset)
     {
         return true;
     }
-    else if (inScope.scopetype != scriptfiles.ASScopeType.Class)
+    else if (inScope.scopetype != scriptfiles.CScriptScopeType.Class)
     {
         return false;
     }
@@ -3853,7 +3777,7 @@ export function isValidModuleDependency(module : string, dependencyModule : stri
     return true;
 }
 
-function isPropertyAccessibleFromScope(curtype : typedb.DBType | typedb.DBNamespace, prop : typedb.DBProperty, inScope : scriptfiles.ASScope) : boolean
+function isPropertyAccessibleFromScope(curtype : typedb.DBType | typedb.DBNamespace, prop : typedb.DBProperty, inScope : scriptfiles.CScriptScope) : boolean
 {
     if (curtype instanceof typedb.DBNamespace)
     {
@@ -3921,7 +3845,7 @@ function isPropertyAccessibleFromScope(curtype : typedb.DBType | typedb.DBNamesp
     return true;
 }
 
-function isFunctionAccessibleFromScope(curtype : typedb.DBType | typedb.DBNamespace, func : typedb.DBMethod, inScope : scriptfiles.ASScope) : boolean
+function isFunctionAccessibleFromScope(curtype : typedb.DBType | typedb.DBNamespace, func : typedb.DBMethod, inScope : scriptfiles.CScriptScope) : boolean
 {
     if (!func.containingType && !func.isConstructor)
     {
@@ -3982,7 +3906,7 @@ function isFunctionAccessibleFromScope(curtype : typedb.DBType | typedb.DBNamesp
     return true;
 }
 
-function isTypeAccessibleFromScope(type : typedb.DBType, inScope : scriptfiles.ASScope) : boolean
+function isTypeAccessibleFromScope(type : typedb.DBType, inScope : scriptfiles.CScriptScope) : boolean
 {
     if (!type.declaredModule)
         return true;
@@ -3991,7 +3915,7 @@ function isTypeAccessibleFromScope(type : typedb.DBType, inScope : scriptfiles.A
     return true;
 }
 
-function isNamespaceAccessibleFromScope(namespace : typedb.DBNamespace, inScope : scriptfiles.ASScope) : boolean
+function isNamespaceAccessibleFromScope(namespace : typedb.DBNamespace, inScope : scriptfiles.CScriptScope) : boolean
 {
     let allowedNamespace = false;
     if (!namespace.declarations)
@@ -4413,8 +4337,6 @@ function GetDeclarationSnippet(method : typedb.DBMethod, indent : string, includ
         complStr += " const";
     if (!method.isBlueprintEvent)
         complStr += " override";
-    if (!method.isBlueprintEvent && method.isProperty && method.declaredModule)
-        complStr += " property";
     complStr += "\n";
     return complStr;
 }
@@ -4477,7 +4399,7 @@ export function Resolve(item : CompletionItem) : CompletionItem
         {
             item.documentation = <MarkupContent> {
                 kind: MarkupKind.Markdown,
-                value: "```angelscript_snippet\n"+NoBreakingSpaces(prop.format())+"\n```\n\n",
+                value: "```cscript_snippet\n"+NoBreakingSpaces(prop.format())+"\n```\n\n",
             };
             if (prop.documentation)
                 item.documentation.value += "\n\n"+FormatPropertyDocumentation(prop.documentation)+"\n\n";
@@ -4507,7 +4429,7 @@ export function Resolve(item : CompletionItem) : CompletionItem
         let docStr = "";
         if (getFunc)
         {
-            docStr += "```angelscript_snippet\n"+getFunc.returnType+"\xa0"+dataArray[2]+"\n```\n\n";
+            docStr += "```cscript_snippet\n"+getFunc.returnType+"\xa0"+dataArray[2]+"\n```\n\n";
             item.labelDetails = <CompletionItemLabelDetails>
             {
                 description: getFunc.returnType,
@@ -4515,7 +4437,7 @@ export function Resolve(item : CompletionItem) : CompletionItem
         }
         else if (setFunc && setFunc.args && setFunc.args.length >= 1)
         {
-            docStr += "```angelscript_snippet\n"+setFunc.args[0].typename+"\xa0"+dataArray[2]+"\n```\n\n";
+            docStr += "```cscript_snippet\n"+setFunc.args[0].typename+"\xa0"+dataArray[2]+"\n```\n\n";
             item.labelDetails = <CompletionItemLabelDetails>
             {
                 description: setFunc.args[0].typename,
@@ -4568,7 +4490,7 @@ export function Resolve(item : CompletionItem) : CompletionItem
             let complStr = NoBreakingSpaces(NicifyDefinition(func, func.format(null, isMixin)));
             item.documentation = <MarkupContent> {
                 kind: MarkupKind.Markdown,
-                value: "```angelscript_snippet\n"+complStr+"\n```\n\n",
+                value: "```cscript_snippet\n"+complStr+"\n```\n\n",
             };
 
             let doc = func.findAvailableDocumentation();
@@ -4582,7 +4504,7 @@ export function Resolve(item : CompletionItem) : CompletionItem
 
             item.command = <Command> {
                 title: "",
-                command: "angelscript.paren",
+                command: "cscript.paren",
             };
 
             if (func.returnType && func.returnType != "void")
@@ -4600,7 +4522,7 @@ export function Resolve(item : CompletionItem) : CompletionItem
             let complStr = NoBreakingSpaces(GetDeclarationSnippet(func, null, true));
             item.documentation = <MarkupContent> {
                 kind: MarkupKind.Markdown,
-                value: "```angelscript_snippet\n"+complStr+"\n```\n\n",
+                value: "```cscript_snippet\n"+complStr+"\n```\n\n",
             };
 
             let doc = func.findAvailableDocumentation();
@@ -4709,7 +4631,7 @@ export function AddMathShortcutCompletions(context : CompletionContext, completi
 
         compl.command = <Command> {
             title: "",
-            command: "angelscript.paren",
+            command: "cscript.paren",
         };
 
         if (func.returnType && func.returnType != "void")
@@ -4845,7 +4767,7 @@ function AddCompletionsFromAccessSpecifiers(context : CompletionContext, complet
     }
 }
 
-export function HandleFloatLiteralHelper(asmodule : scriptfiles.ASModule) : Promise<WorkspaceEdit>
+export function HandleFloatLiteralHelper(asmodule : scriptfiles.CScriptModule) : Promise<WorkspaceEdit>
 {
     if (asmodule.lastEditStart == -1)
         return;
@@ -4926,7 +4848,7 @@ export function HandleFloatLiteralHelper(asmodule : scriptfiles.ASModule) : Prom
     );
 }
 
-export function GetExpectedTypeAtOffset(asmodule : scriptfiles.ASModule, offset : number) : typedb.DBType
+export function GetExpectedTypeAtOffset(asmodule : scriptfiles.CScriptModule, offset : number) : typedb.DBType
 {
     if (!asmodule)
         return null;

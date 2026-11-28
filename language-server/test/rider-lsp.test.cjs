@@ -29,37 +29,25 @@ test('standalone client defaults match VS Code and preserve nested partial updat
     assert.equal(defaultClientSettings.inlayHints.inlayHintsEnabled, true);
 });
 
-test('shared grammar preserves colon and equals named arguments, ternaries and namespaces', () => {
-    const parser = require('../pegjs/angelscript.js');
+test('shared grammar preserves positional assignments, ternaries and namespaces', () => {
+    const parser = require('../pegjs/cscript.js');
     const types = require('../grammar/node_types.js');
-    function parse(value) { return parser.parse(value, { startRule: 'start', endsWithSemicolon: true }); }
-    function nodes(root, type) {
-        if (!root) return [];
-        return (root.type === type ? [root] : []).concat((root.children || []).flatMap(child => nodes(child, type)));
-    }
-    for (const separator of [':', '=']) {
-        const ast = parse(`return DefaultTarget(Third${separator} 7, First${separator} 19)`);
-        const args = nodes(ast, types.NamedArgument);
-        assert.deepEqual(args.map(arg => arg.children[0].value), ['Third', 'First']);
-        assert.deepEqual(args.map(arg => arg.children[1].value), ['7', '19']);
-    }
-    const nested = parse('return DefaultTarget(Third: Flag ? Inner(Value: 7, Other: 8) : 9, First: 19)');
-    assert.deepEqual(nodes(nested, types.NamedArgument).map(arg => arg.children[0].value), ['Third', 'Value', 'Other', 'First']);
-    assert.equal(nodes(nested, types.TernaryOperation).length, 1);
-    const namespace = parse('return Target(Namespace::Value, Flag ? 8 : 9)');
-    assert.equal(nodes(namespace, types.NamedArgument).length, 0);
-    assert.equal(nodes(namespace, types.NamespaceAccess).length, 1);
-    assert.equal(nodes(namespace, types.TernaryOperation).length, 1);
+    const parse = value => parser.parse(value, { startRule: 'start', endsWithSemicolon: true });
+    const ast = parse('return Target(Value = 7, Flag ? Namespace::Value : 9)');
+    const args = ast.children[0].children[1].children;
+    assert.equal(args[0].type, types.Assignment);
+    assert.equal(args[1].type, types.TernaryOperation);
+    assert.equal(args[1].children[1].type, types.NamespaceAccess);
+    assert.throws(() => parse('return Target(First: 7)'));
 });
 
-test('global local and mixin declarations preserve scoping, names and signatures', () => {
-    const parser = require('../pegjs/angelscript.js');
+test('static functions and ordinary local/mixin identifiers retain names and signatures', () => {
+    const parser = require('../pegjs/cscript.js');
     const types = require('../grammar/node_types.js');
     for (const [source, name, scoping, result, parameters] of [
-        ['local int TestLocalSyntax()', 'TestLocalSyntax', 'local', 'int', 0],
-        ['local TArray<int> Values(int Count = 2)', 'Values', 'local', 'TArray<int>', 1],
-        ['UFUNCTION() local int Helper(int Value = 2)', 'Helper', 'local', 'int', 1],
-        ['mixin void Extra(FVector& Value)', 'Extra', 'mixin', null, 1],
+        ['static int TestStaticSyntax()', 'TestStaticSyntax', 'static', 'int', 0],
+        ['static TArray<int> Values(int Count = 2)', 'Values', 'static', 'TArray<int>', 1],
+        ['UFUNCTION() static int Helper(int Value = 2)', 'Helper', 'static', 'int', 1],
         ['int Ordinary()', 'Ordinary', null, 'int', 0],
     ]) {
         const ast = parser.parse(source, { startRule: 'start_global' });
@@ -69,34 +57,28 @@ test('global local and mixin declarations preserve scoping, names and signatures
         assert.equal(ast.returntype?.value ?? null, result, source);
         assert.equal(ast.parameters.length, parameters, source);
     }
-    const variable = parser.parse('int localValue = 3', { startRule: 'start_global' });
-    assert.equal(variable.type, types.VariableDecl);
+    for (const name of ['local', 'mixin', 'super'])
+        assert.equal(parser.parse('int ' + name + ' = 3', { startRule: 'start_global' }).type, types.VariableDecl);
 });
 
-test('arithmetic right shift and boolean xor retain complete operators and operands', () => {
-    const parser = require('../pegjs/angelscript.js');
+test('standard shifts, bitwise xor and bool comparison retain their operands', () => {
+    const parser = require('../pegjs/cscript.js');
     const types = require('../grammar/node_types.js');
-    function parse(value) { return parser.parse(value, { startRule: 'start', endsWithSemicolon: true }); }
-    function nodes(root, type) {
-        if (!root) return [];
-        return (root.type === type ? [root] : []).concat((root.children || []).flatMap(child => nodes(child, type)));
+    const parse = value => parser.parse(value, { startRule: 'start', endsWithSemicolon: true });
+    for (const operator of ['>>', '<<', '^', '!=']) {
+        const ast = parse('return Left ' + operator + ' Right').children[0];
+        assert.equal(ast.type, types.BinaryOperation);
+        assert.equal(ast.operator, operator);
+        assert.deepEqual(ast.children.map(child => child.value), ['Left', 'Right']);
     }
-    for (const operator of ['>>>', '>>', '<<', '^^', '^']) {
-        const ast = parse(`return Left ${operator} Right`);
-        const binary = nodes(ast, types.BinaryOperation);
-        assert.equal(binary.length, 1, operator);
-        assert.equal(binary[0].operator, operator);
-        assert.deepEqual(binary[0].children.map(child => child.value), ['Left', 'Right']);
-    }
-    const ast = parse('bool Value = (FixtureSupport::RecordArgumentOrderValue(7, Order) > 0) ^^ (FixtureSupport::RecordArgumentOrderValue(8, Order) > 0)');
-    assert.equal(nodes(ast.expression, types.BinaryOperation).filter(node => node.operator === '^^').length, 1);
-    assert.equal(nodes(ast.expression, types.FunctionCall).length, 2);
+    assert.throws(() => parse('return Left >>> Right'));
+    assert.throws(() => parse('return Left ^^ Right'));
     assert.doesNotThrow(() => parse('TMap<int,TArray<TMap<int,FString>>> Values'));
 });
 
 for (const withUnreal of [false, true])
 test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'without a running UE editor'}`, { timeout: 30000 }, async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'rider-angelscript-'));
+    const folder = mkdtempSync(join(tmpdir(), 'rider-cscript-'));
     const script = join(folder, 'Script 中文 # with spaces');
     mkdirSync(script);
     const filename = join(script, 'Example.as');
@@ -104,11 +86,11 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         'int DefaultTarget(int First = 1, int Second = 2, int Third = 3)',
         '{ return First + Second + Third; }',
         'int DefaultNamed()',
-        '{ return DefaultTarget(Third: 7, First: 19); }',
+        '{ return DefaultTarget(19, 2, 7); }',
         'int NestedNamed(bool Flag)',
-        '{ return DefaultTarget(Third: Flag ? DefaultTarget(First: 7, Third: 8) : 9, First: 19); }',
+        '{ return DefaultTarget(19, 2, Flag ? DefaultTarget(7, 2, 8) : 9); }',
         'class AExampleActor',
-        '{',
+        '{ public:',
         '    int Count;',
         '    void Tick(float DeltaSeconds)',
         '    {',
@@ -116,33 +98,33 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         '        Count = Local;',
         '        Count += 1;',
         '    }',
-        '}',
+        '};',
         'asset ExampleAsset of AExampleActor',
         '{',
         '    Count = 1;',
         '}',
         'int CrossFile() { return RemoteValue(); }',
         'void UseActor(AExampleActor Actor) { Actor.Tick(1.0f); }',
-        'void MoveOther(AActor Other, float32 DeltaX) {',
+        'void MoveOther(AActor Other, float DeltaX) {',
         '    FVector Location = Other.GetActorLocation();',
         '    Location.X += DeltaX;',
         '    Other.SetActorLocation(Location);',
         '}',
-        'class AChildActor : AActor { void Move() { GetActorLocation(); } }',
+        'class AChildActor : public AActor { public: void Move() { GetActorLocation(); } };',
         'bool IsHidden(AActor Other) { return Other.ActorHiddenInGame; }',
         'void UseTeleport(ETeleportType Mode) {}',
-        'bool BooleanXor(bool Left, bool Right) { auto Xored = Left ^^ Right; return Xored; }',
-        'int ArithmeticShiftRight() { int Value = -4; return Value >>> 1; }',
+        'bool BooleanXor(bool Left, bool Right) { auto Xored = Left != Right; return Xored; }',
+        'int ArithmeticShiftRight() { int Value = -4; return Value >> 1; }',
         'void ForLoopSourceProbe() { for (uint Index = 0; Index < uint(256); ++Index) { UnknownArray.Add(Index); } }',
-        'int RecordFormatOrder(int Value, int&out Order) { Order += 1; return Value; }',
-        'int ThrowFormatOrder(int Value, int&out Order) { return Value; }',
-        'FString FormatStringReturn(bool Fail, int&out Order)',
+        'int RecordFormatOrder(int Value, int& Order) { Order += 1; return Value; }',
+        'int ThrowFormatOrder(int Value, int& Order) { return Value; }',
+        'FString FormatStringReturn(bool Fail, int& Order)',
         '{',
         '    Order = 0;',
-        '    return f"R{RecordFormatOrder(1, Order)}:{(Fail ? ThrowFormatOrder(2, Order) : RecordFormatOrder(2, Order)) :04d}";',
+        '    return FString::Printf(TEXT("%d:%04d"), RecordFormatOrder(1, Order), Fail ? ThrowFormatOrder(2, Order) : RecordFormatOrder(2, Order));',
         '}',
-        'enum EColorMode { Idle, Active }',
-        'struct FColorSample { int Field; FColorSample opAdd(FColorSample Other) const { return Other; } }',
+        'enum class EColorMode : uint8 { Idle, Active };',
+        'struct FColorSample { int Field; FColorSample operator+(FColorSample Other) const { return Other; } };',
         'void ColorProbe(FColorSample Left, FColorSample Right) {',
         '    FColorSample Sum = Left /* + inside comment */ + Right;',
         '    Sum.Field = Left.Field;',
@@ -240,10 +222,10 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         const result = await request('initialize', {
             processId: process.pid, rootUri: uri,
             workspaceFolders: [{ uri, name: 'Script' }], capabilities: {},
-            initializationOptions: { unrealAngelscript: { unrealConnectionPort: unrealPort } },
+            initializationOptions: { unrealCScript: { unrealConnectionPort: unrealPort } },
         });
         assert.equal(result.capabilities.definitionProvider, true);
-        assert.equal(result.capabilities.experimental.angelscriptCppSymbol, true);
+        assert.equal(result.capabilities.experimental.cscriptCppSymbol, true);
         assert.equal(result.capabilities.foldingRangeProvider, true);
         assert.equal(result.capabilities.selectionRangeProvider, true);
         assert.equal(result.capabilities.completionProvider.resolveProvider, true);
@@ -255,15 +237,15 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             timer.unref();
         })]);
         send({ method: 'initialized', params: {} });
-        const status = await notification(message => message.method === 'angelscript/unrealStatus'
+        const status = await notification(message => message.method === 'cscript/unrealStatus'
             && message.params.state === (withUnreal ? 'loading' : 'disconnected'));
         assert.equal(status.params.host, '127.0.0.1');
         assert.equal(status.params.port, unrealPort);
         send({ method: 'workspace/didChangeConfiguration', params: {
-            settings: { UnrealAngelscript: { inlayHints: { inlayHintsEnabled: false } } },
+            settings: { CScript: { inlayHints: { inlayHintsEnabled: false } } },
         }});
         send({ method: 'textDocument/didOpen', params: { textDocument: {
-            uri: pathToFileURL(filename).toString(), languageId: 'angelscript', version: 1, text,
+            uri: pathToFileURL(filename).toString(), languageId: 'cscript', version: 1, text,
         }}});
         const document = { uri: pathToFileURL(filename).toString() };
         function assertDocumentUri(uri) {
@@ -278,7 +260,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         const symbols = await request('textDocument/documentSymbol', { textDocument: document });
         assert.ok(symbols.some(symbol => symbol.name === 'AExampleActor'), JSON.stringify(symbols));
         assert.ok(symbols.some(symbol => symbol.name === 'DefaultNamed()'), JSON.stringify(symbols));
-        const offlineNativeReferences = await request('angelscript/nativeReferences', {
+        const offlineNativeReferences = await request('cscript/nativeReferences', {
             cppName: 'GetActorLocation', names: ['GetActorLocation'],
         });
         assert.ok(offlineNativeReferences.some(ref => ref.text === 'GetActorLocation'),
@@ -294,9 +276,9 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             assert.equal(target.range.start.line, targetLine);
             assertDocumentUri(target.uri);
         }
-        // The format suffix must not hide either branch or any function call from navigation/usages.
+        // Literal format arguments must not hide either branch from navigation/usages.
         const formatLines = text.split('\n');
-        const formatLine = formatLines.findIndex(line => line.includes('return f"R{'));
+        const formatLine = formatLines.findIndex(line => line.includes('return FString::Printf'));
         for (const name of ['RecordFormatOrder', 'ThrowFormatOrder']) {
             const declarationLine = formatLines.findIndex(line => line.startsWith(`int ${name}(`));
             const occurrences = [...formatLines[formatLine].matchAll(new RegExp(name, 'g'))];
@@ -305,7 +287,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
                     textDocument: document, position: { line: formatLine, character: occurrence.index + 1 },
                 });
                 const target = Array.isArray(result) ? result[0] : result;
-                assert.ok(target, `Missing interpolation definition: ${name} at ${occurrence.index}`);
+                assert.ok(target, `Missing format argument definition: ${name} at ${occurrence.index}`);
                 assert.equal(target.range.start.line, declarationLine);
                 assertDocumentUri(target.uri);
             }
@@ -323,13 +305,13 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         const remoteTarget = Array.isArray(crossFile) ? crossFile[0] : crossFile;
         assert.ok(remoteTarget, JSON.stringify(crossFile));
         assert.equal(fileURLToPath(remoteTarget.uri).toLowerCase(), remoteFilename.toLowerCase());
-        assert.equal(await request('angelscript/cppSymbol', at(12, 'Local')), null);
-        assert.equal(await request('angelscript/cppSymbol', at(21, 'Tick')), null);
+        assert.equal(await request('cscript/cppSymbol', at(12, 'Local')), null);
+        assert.equal(await request('cscript/cppSymbol', at(21, 'Tick')), null);
         // Native source navigation must also work before any UE database arrives.
         const offlineText = require('node:fs').readFileSync(resolve(__dirname, 'fixtures/SourceNavigation.as'), 'utf8');
         const offlineDocument = { uri: pathToFileURL(join(script, 'SourceNavigation.as')).toString() };
         send({ method: 'textDocument/didOpen', params: { textDocument: {
-            ...offlineDocument, languageId: 'angelscript', version: 1, text: offlineText,
+            ...offlineDocument, languageId: 'cscript', version: 1, text: offlineText,
         }}});
         for (const [snippet, word, owner, kind] of [
             ['class AOfflineActor', 'AActor', 'AActor', 'type'],
@@ -350,7 +332,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         ]) {
             const lines = offlineText.split('\n');
             const line = lines.findIndex(value => value.includes(snippet));
-            const target = await request('angelscript/cppSymbol', { textDocument: offlineDocument,
+            const target = await request('cscript/cppSymbol', { textDocument: offlineDocument,
                 position: { line, character: lines[line].indexOf(word) + 1 } });
             assert.ok([target, ...(target?.alternatives || [])].some(value => value?.typeName == owner && value.kind == kind),
                 `${snippet}: ${JSON.stringify(target)}`);
@@ -358,14 +340,14 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             assert.equal(target.canNavigateViaUnreal, false);
         }
         const unknownLine = offlineText.split('\n').findIndex(line => line.includes('Unknown.GetActorLocation'));
-        assert.equal(await request('angelscript/cppSymbol', { textDocument: offlineDocument,
+        assert.equal(await request('cscript/cppSymbol', { textDocument: offlineDocument,
             position: { line: unknownLine, character: offlineText.split('\n')[unknownLine].indexOf('GetActorLocation') + 1 } }), null,
             'An untyped receiver must not resolve to a same-named member on a different class');
         for (const [snippet, word, typeName, steps] of [
             ...['GetKey', 'GetValue', 'SetValue', 'RemoveCurrent'].map(name =>
-                [`MapIt.${name}`, name, 'TMap<FName, FVector>', [{ kind: 'foreach', name: '' }]]),
+                [`MapIt.${name}`, name, 'TMap<FName, FVector>', [{ kind: 'method', name: 'Iterator' }]]),
             ['MapIt.GetValue().X', 'X', 'TMap<FName, FVector>',
-                [{ kind: 'foreach', name: '' }, { kind: 'method', name: 'GetValue' }]],
+                [{ kind: 'method', name: 'Iterator' }, { kind: 'method', name: 'GetValue' }]],
             ['ExplicitIt.GetKey', 'GetKey', 'TMap<FName, FVector>', [{ kind: 'method', name: 'Iterator' }]],
             ['AliasIt.GetValue', 'GetValue', 'TMap<FName, FVector>', [{ kind: 'method', name: 'Iterator' }]],
             ['Vector : Vectors', 'X', 'TArray<FVector>', [{ kind: 'foreach', name: '' }]],
@@ -373,7 +355,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         ]) {
             const lines = offlineText.split('\n');
             const line = lines.findIndex(value => value.includes(snippet));
-            const target = await request('angelscript/cppSymbol', { textDocument: offlineDocument,
+            const target = await request('cscript/cppSymbol', { textDocument: offlineDocument,
                 position: { line, character: lines[line].indexOf(word) + 1 } });
             assert.deepEqual(target?.receiver, { typeName: typeName.replace(/\s/g, ''), steps }, `${snippet}: ${JSON.stringify(target)}`);
             assert.equal(target.sourceOnly, true);
@@ -384,7 +366,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             assert.ok(JSON.stringify(hover).includes(name), `${line}:${name}: ${JSON.stringify(hover)}`);
         }
         const xorHover = await request('textDocument/hover', at(30, 'Xored'));
-        assert.ok(JSON.stringify(xorHover).includes('bool'), `Boolean xor must infer bool: ${JSON.stringify(xorHover)}`);
+        assert.ok(JSON.stringify(xorHover).includes('bool'), `Boolean comparison must infer bool: ${JSON.stringify(xorHover)}`);
         const signature = await request('textDocument/signatureHelp', at(3, '19', 0));
         assert.ok(signature.signatures[0].label.includes('DefaultTarget'), JSON.stringify(signature));
         const completion = await request('textDocument/completion', at(13, 'Count', 3));
@@ -406,7 +388,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         assertDocumentUri(Object.keys(rename.changes)[0]);
         const remoteUri = pathToFileURL(remoteFilename).toString();
         send({ method: 'textDocument/didOpen', params: { textDocument: {
-            uri: remoteUri, languageId: 'angelscript', version: 1,
+            uri: remoteUri, languageId: 'cscript', version: 1,
             text: 'int RemoteValue() { return 42; }',
         }}});
         const remoteReferences = await request('textDocument/references', {
@@ -450,7 +432,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         assert.ok(folds.some(range => range.startLine <= 10 && range.endLine >= 13), JSON.stringify(folds));
         assert.ok(folds.every(range => range.startLine < range.endLine));
         const selections = await request('textDocument/selectionRange', {
-            textDocument: document, positions: [at(12, 'Local').position, at(3, 'Third').position],
+            textDocument: document, positions: [at(12, 'Local').position, at(0, 'Third').position],
         });
         for (const [index, name] of ['Local', 'Third'].entries()) {
             let selection = selections[index];
@@ -496,7 +478,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             socket.write(Buffer.concat([int(dbBody.length), Buffer.from([2]), dbBody]));
             socket.write(Buffer.from([0, 0, 0, 0, 26]));
         }
-        await notification(message => message.method === 'angelscript/unrealStatus' && message.params.state === 'ready');
+        await notification(message => message.method === 'cscript/unrealStatus' && message.params.state === 'ready');
         // A partial or stale UE database must not disable indexed source navigation.
         for (const [snippet, word, owner] of [
             ['FString StringValue', 'FString', 'FString'],
@@ -505,7 +487,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         ]) {
             const lines = offlineText.split('\n');
             const line = lines.findIndex(value => value.includes(snippet));
-            const target = await request('angelscript/cppSymbol', { textDocument: offlineDocument,
+            const target = await request('cscript/cppSymbol', { textDocument: offlineDocument,
                 position: { line, character: lines[line].indexOf(word) + 1 } });
             assert.equal(target?.typeName, owner, `${snippet} after partial UE database: ${JSON.stringify(target)}`);
             assert.equal(target.sourceOnly, true);
@@ -521,7 +503,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             [28, 'ActorHiddenInGame', 'AActor', 'property', 'ActorHiddenInGame', true],
             [29, 'ETeleportType', 'ETeleportType', 'enum', 'ETeleportType', false],
         ]) {
-            const target = await request('angelscript/cppSymbol', at(line, name));
+            const target = await request('cscript/cppSymbol', at(line, name));
             if (kind === 'function') assert.ok(Array.isArray(target.parameterTypes), 'Carry the resolved native overload signature');
             const { parameterTypes, ...identity } = target;
             assert.deepEqual(identity, {
@@ -566,12 +548,12 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
                 socket.write(Buffer.concat([int(body.length), Buffer.from([2]), body]));
                 socket.write(Buffer.from([0, 0, 0, 0, 26]));
             }
-            await notification(message => !prior.has(message) && message.method === 'angelscript/unrealStatus' && message.params.state === 'ready');
+            await notification(message => !prior.has(message) && message.method === 'cscript/unrealStatus' && message.params.state === 'ready');
         }
         const nativeTypes = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/native-types.json')));
         await deliverTypes(nativeTypes);
         send({ method: 'textDocument/didOpen', params: { textDocument: { ...nativeDocument,
-            languageId: 'angelscript', version: 1, text: nativeText } } });
+            languageId: 'cscript', version: 1, text: nativeText } } });
         for (const [snippet, word, owner, kind, occurrence = 0] of [
             ['return SpawnActor', 'SpawnActor', '__', 'function'],
             ['return UAtocNative', 'UAtocNativeCallFixture', 'UAtocNativeCallFixture', 'type'],
@@ -583,7 +565,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             ['Copy.GetValue', 'GetValue', 'TMapIterator', 'function'],
             ['Parent.GetActorLocation', 'GetActorLocation', 'AActor', 'function'],
             ['Parent.GetActorLocation', 'X', 'FVector', 'property'],
-            ['DynamicScoresByKey.Iterator', 'Iterator', 'TMap', 'function', 1],
+            ['auto Iterator = Actor.DynamicScoresByKey.Iterator', 'Iterator', 'TMap', 'function', 1],
             ['MathFixture::Length', 'Length', '__MathFixture', 'function', 1],
             ['MathFixture::Length', 'MathFixture', '__MathFixture', 'namespace'],
             ['auto Now = GlobalClock', 'GlobalClock', '__', 'function'],
@@ -598,7 +580,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             ['SetIt.Proceed', 'Proceed', 'TSetIterator', 'function'],
             ['auto Name = FName', 'FName', 'FName', 'type'],
         ]) {
-            const target = await request('angelscript/cppSymbol', probeAt(snippet, word, occurrence));
+            const target = await request('cscript/cppSymbol', probeAt(snippet, word, occurrence));
             assert.ok(target, `Native ${snippet}: ${word} was unresolved`);
             assert.equal(target.typeName, owner, `${snippet}: ${JSON.stringify(target)}`);
             assert.equal(target.kind, kind, `${snippet}: ${JSON.stringify(target)}`);
@@ -615,7 +597,7 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             ['for (auto Outer : Nested)', 'Value.Text', 'struct FNonPOD'],
             ['Spawned.AddScore', 'AddScore', 'int AddScore'],
             ['NamedSpawned.AddScore', 'AddScore', 'int AddScore'],
-            ['SpawnActor(Class: AActorFixture).AddScore', 'AddScore', 'int AddScore'],
+            ['SpawnActor(AActorFixture).AddScore', 'AddScore', 'int AddScore'],
             ['ReorderedSpawned.AddScore', 'AddScore', 'int AddScore'],
         ]) {
             const pos = probeAt(snippet, word, occurrence);
@@ -625,38 +607,38 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
             assert.ok(targets.some(target => target.range.start.line === nativeLines.findIndex(line => line.includes(declaration))),
                 `${snippet}: ${word}: ${JSON.stringify(targets)}`);
         }
-        const accessors = await request('angelscript/cppSymbol', probeAt('Actor.Health', 'Health'));
+        const accessors = await request('cscript/cppSymbol', probeAt('Actor.Health', 'Health'));
         assert.deepEqual([accessors.cppName, ...(accessors.alternatives || []).map(value => value.cppName)].sort(), ['GetHealth','SetHealth'], JSON.stringify(accessors));
-        const navigation = await request('angelscript/navigation', probeAt('Parent.GetActorLocation', 'GetActorLocation'));
+        const navigation = await request('cscript/navigation', probeAt('Parent.GetActorLocation', 'GetActorLocation'));
         assert.deepEqual(navigation.definitions, []);
         assert.equal(navigation.symbol.cppName, 'K2_GetActorLocation');
-        const nativeReferences = await request('angelscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] });
+        const nativeReferences = await request('cscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] });
         assert.ok(nativeReferences.some(ref => ref.location.uri === nativeDocument.uri && ref.text === 'GetActorLocation'));
         assert.ok(nativeReferences.every(ref => ref.symbol.cppName === 'K2_GetActorLocation'));
-        assert.deepEqual(await request('angelscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] }), nativeReferences,
+        assert.deepEqual(await request('cscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] }), nativeReferences,
             'Warm semantic reference index must preserve the complete result');
         assert.deepEqual(await request('textDocument/definition', probeAt('auto Now = GlobalClock', 'GlobalClock')), [],
             'An unrelated script overload must not hide a native call');
-        for (const [snippet, word, type] of [['for (auto It :', 'It', 'TMapIterator'], ['auto Copy = It', 'Copy', 'TMapIterator'], ['auto Spawned =', 'Spawned', 'AActorFixture'], ['auto NamedSpawned =', 'NamedSpawned', 'AActorFixture']]) {
+        for (const [snippet, word, type] of [['for (auto It =', 'It', 'TMapIterator'], ['auto Copy = It', 'Copy', 'TMapIterator'], ['auto Spawned =', 'Spawned', 'AActorFixture'], ['auto NamedSpawned =', 'NamedSpawned', 'AActorFixture']]) {
             const hover = await request('textDocument/hover', probeAt(snippet, word));
             assert.ok(JSON.stringify(hover).includes(type), `${snippet}: ${JSON.stringify(hover)}`);
         }
         const memberCompletion = await request('textDocument/completion', probeAt('It.SetValue', 'SetValue'));
         assert.ok(memberCompletion.some(item => item.label.includes('SetValue')), JSON.stringify(memberCompletion));
         for (const snippet of ['UAtocNativeCallFixture::LaterAdded', 'Iterator.LaterAdded']) {
-            const target = await request('angelscript/cppSymbol', probeAt(snippet, 'LaterAdded'));
+            const target = await request('cscript/cppSymbol', probeAt(snippet, 'LaterAdded'));
             assert.equal(target?.sourceOnly, true, `A member absent from UE still needs a source fallback: ${JSON.stringify(target)}`);
             assert.equal(target.canNavigateViaUnreal, false);
         }
         nativeTypes.__UAtocNativeCallFixture.methods.push({ name: 'LaterAdded', args: [{ name: 'Target', type: 'UObject' }], ufunction: true });
         nativeTypes.TMapIterator.methods.push({ name: 'LaterAdded', return: 'V&' });
-        const beforeRegistration = await request('angelscript/nativeReferences', { cppName: 'LaterAdded', names: ['LaterAdded'] });
+        const beforeRegistration = await request('cscript/nativeReferences', { cppName: 'LaterAdded', names: ['LaterAdded'] });
         assert.ok(beforeRegistration.some(ref => ref.symbol.sourceOnly), 'Index the source fallback before native registration arrives');
         await deliverTypes({ __UAtocNativeCallFixture: nativeTypes.__UAtocNativeCallFixture, TMapIterator: nativeTypes.TMapIterator });
-        const afterRegistration = await request('angelscript/nativeReferences', { cppName: 'LaterAdded', names: ['LaterAdded'] });
+        const afterRegistration = await request('cscript/nativeReferences', { cppName: 'LaterAdded', names: ['LaterAdded'] });
         assert.ok(afterRegistration.some(ref => !ref.symbol.sourceOnly), 'A refreshed native registration must invalidate cached semantic references');
         for (const [snippet, owner] of [['UAtocNativeCallFixture::LaterAdded','UAtocNativeCallFixture'], ['Iterator.LaterAdded','TMapIterator']]) {
-            const target = await request('angelscript/cppSymbol', probeAt(snippet, 'LaterAdded'));
+            const target = await request('cscript/cppSymbol', probeAt(snippet, 'LaterAdded'));
             assert.equal(target?.typeName, owner, `A newly registered member was not refreshed: ${JSON.stringify(target)}`);
         }
         // Unsaved script declarations added later are available without restarting the server.
@@ -665,13 +647,13 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         const addedResult = await request('textDocument/definition', { textDocument: nativeDocument,
             position: { line: nativeLines.length + 1, character: added.split('\n')[nativeLines.length + 1].lastIndexOf('AddedLater') + 1 } });
         assert.equal((Array.isArray(addedResult) ? addedResult[0] : addedResult)?.range.start.line, nativeLines.length);
-        const beforeAddedCall = await request('angelscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] });
+        const beforeAddedCall = await request('cscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] });
         const newCall = added + '\nvoid NewNativeCall(AActor Other) { Other.GetActorLocation(); }'
             + '\nvoid GetActorLocation() {}\nvoid ScriptOnlyCall() { GetActorLocation(); }'
             + '\n// GetActorLocation must not be counted as a call\nFString NameOnly = "GetActorLocation";';
         send({ method: 'textDocument/didChange', params: { textDocument: { ...nativeDocument, version: 3 }, contentChanges: [{ text: newCall }] } });
         await request('textDocument/documentSymbol', { textDocument: nativeDocument });
-        const afterAddedCall = await request('angelscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] });
+        const afterAddedCall = await request('cscript/nativeReferences', { cppName: 'K2_GetActorLocation', names: ['GetActorLocation'] });
         assert.equal(afterAddedCall.length, beforeAddedCall.length + 1, 'Unsaved new native calls must refresh the reference index');
         const afterTypes = await request('textDocument/definition', {
             textDocument: document, position: { line: text.split('\n').length + 1, character: 35 },
@@ -701,9 +683,9 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         assertDocumentUri(Object.keys(apply.params.edit.changes)[0]);
         assert.ok(JSON.stringify(apply.params.edit).includes('Count = 42;'));
         await request('textDocument/hover', at(12, 'Local')); // Allow other requests while applyEdit is pending.
-        assert.equal(notifications.filter(message => message.method === 'angelscript/wantSave').length, 0);
+        assert.equal(notifications.filter(message => message.method === 'cscript/wantSave').length, 0);
         send({ id: apply.id, result: { applied: true } });
-        const save = await notification(message => message.method === 'angelscript/wantSave');
+        const save = await notification(message => message.method === 'cscript/wantSave');
         // Positional JSON-RPC parameters: the single parameter is the URI list.
         assertDocumentUri(save.params[0][0]);
         replaceAsset('Count = 99;');
@@ -711,9 +693,9 @@ test(`Rider stdio language features ${withUnreal ? 'with UE diagnostics' : 'with
         send({ id: rejected.id, result: { applied: false, failureReason: 'read only' } });
         const failure = await notification(message => message.method === 'window/showMessageRequest' && message.params.message.includes('read only'));
         send({ id: failure.id, result: null });
-        assert.equal(notifications.filter(message => message.method === 'angelscript/wantSave').length, 1);
+        assert.equal(notifications.filter(message => message.method === 'cscript/wantSave').length, 1);
         for (const socket of sockets) socket.destroy();
-        await notification(message => message.method === 'angelscript/unrealStatus' && message.params.state === 'disconnected');
+        await notification(message => message.method === 'cscript/unrealStatus' && message.params.state === 'disconnected');
         }
         await request('shutdown', null);
         send({ method: 'exit' });

@@ -1,10 +1,10 @@
 {
-    "name": "unreal-angelscript",
-    "displayName": "Unreal Angelscript",
-    "description": "Language Server and Debug Adapter for use with the UnrealEngine-Angelscript plugin from https://github.com/Hazelight/UnrealEngine-Angelscript",
+    "name": "cscript",
+    "displayName": "CScript",
+    "description": "CScript language server and debug adapter for Unreal Engine CScript projects.",
     "version": "1.9.4",
-    "publisher": "Hazelight",
-    "icon": "resources/angelscript_unreal.png",
+    "publisher": "Bazhicc",
+    "icon": "resources/cscript_unreal.png",
     "engines": {
         "vscode": "^1.65.0"
     },
@@ -14,112 +14,112 @@
     ],
     "activationEvents": [
         "onDebug",
-        "onLanguage:angelscript"
+        "onLanguage:cscript"
     ],
     "repository": {
         "type": "git",
-        "url": "https://github.com/Hazelight/vscode-unreal-angelscript"
+        "url": "https://github.com/Bazhicc/rider-unreal-cscript"
     },
     "main": "./extension/dist/extension.js",
     "contributes": {
         "viewsContainers": {
             "activitybar": [
                 {
-                    "id": "angelscript-api",
-                    "title": "Angelscript API",
-                    "icon": "resources/angelscript_unreal.png"
+                    "id": "cscript-api",
+                    "title": "CScript API",
+                    "icon": "resources/cscript_unreal.png"
                 }
             ]
         },
         "views": {
-            "angelscript-api": [
+            "cscript-api": [
                 {
-                    "id": "angelscript-api-search",
+                    "id": "cscript-api-search",
                     "name": "Search",
-                    "icon": "resources/angelscript_unreal.png",
+                    "icon": "resources/cscript_unreal.png",
                     "type": "webview",
                     "initialSize": 1
                 },
                 {
-                    "id": "angelscript-api-list",
+                    "id": "cscript-api-list",
                     "name": "List",
-                    "icon": "resources/angelscript_unreal.png",
+                    "icon": "resources/cscript_unreal.png",
                     "type": "tree",
                     "initialSize": 20
                 },
                 {
-                    "id": "angelscript-api-details",
+                    "id": "cscript-api-details",
                     "name": "Details",
-                    "icon": "resources/angelscript_unreal.png",
+                    "icon": "resources/cscript_unreal.png",
                     "type": "webview",
                     "initialSize": 5
                 }
             ]
         },
         "configuration": {
-            "title": "Unreal Angelscript",
+            "title": "CScript",
             "properties": {
-                "UnrealAngelscript.insertParenthesisOnFunctionCompletion": {
+                "CScript.insertParenthesisOnFunctionCompletion": {
                     "type": "boolean",
                     "default": false,
                     "description": "Insert parenthesis pair when auto-completing a function call."
                 },
-                "UnrealAngelscript.diagnosticsForUnrealNamingConvention": {
+                "CScript.diagnosticsForUnrealNamingConvention": {
                     "type": "boolean",
                     "default": true,
                     "description": "Emit diagnostic warnings and hints when types, functions, or variables violate the Unreal naming convention."
                 },
-                "UnrealAngelscript.markUnreadVariablesAsUnused": {
+                "CScript.markUnreadVariablesAsUnused": {
                     "type": "boolean",
                     "default": false,
                     "description": "Variables that are written to but never read are marked as unused as well."
                 },
-                "UnrealAngelscript.mathCompletionShortcuts": {
+                "CScript.mathCompletionShortcuts": {
                     "type": "boolean",
                     "default": true,
                     "description": "Add completions for functions in the Math:: namespace so they can be completed without typing Math:: first."
                 },
-                "UnrealAngelscript.correctFloatLiteralsWhenExpectingDoublePrecision": {
+                "CScript.correctFloatLiteralsWhenExpectingDoublePrecision": {
                     "type": "boolean",
                     "default": false,
                     "markdownDescription": "When a float literal is typed (eg `1.f`) in a context where double-precision is expected, automatically correct it (eg to `1.0`)"
                 },
-                "UnrealAngelscript.unrealConnectionPort": {
+                "CScript.unrealConnectionPort": {
                     "type": "number",
                     "default": 27099,
                     "description": "What port to use when connecting to the Unreal engine game or editor instance for auto-completion and debugging. Must match the debug port configured in the Unreal Engine project settings, or as a launch argument (-asdebugport=)."
                 },
-                "UnrealAngelscript.inlayHints.inlayHintsEnabled": {
+                "CScript.inlayHints.inlayHintsEnabled": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable inlay hints rendered by the angelscript extension."
+                    "description": "Enable inlay hints rendered by the CScript extension."
                 },
-                "UnrealAngelscript.inlayHints.parameterHintsForConstants": {
+                "CScript.inlayHints.parameterHintsForConstants": {
                     "type": "boolean",
                     "default": true,
                     "description": "Show parameter name hints when passing a constant literal argument."
                 },
-                "UnrealAngelscript.inlayHints.parameterHintsForComplexExpressions": {
+                "CScript.inlayHints.parameterHintsForComplexExpressions": {
                     "type": "boolean",
                     "default": true,
                     "description": "Show parameter name hints when passing a complex expression as an argument."
                 },
-                "UnrealAngelscript.inlayHints.parameterReferenceHints": {
+                "CScript.inlayHints.parameterReferenceHints": {
                     "type": "boolean",
                     "default": true,
                     "description": "Show an inlay hint when a parameter takes a writeable reference."
                 },
-                "UnrealAngelscript.inlayHints.parameterHintsForSingleParameterFunctions": {
+                "CScript.inlayHints.parameterHintsForSingleParameterFunctions": {
                     "type": "boolean",
                     "default": false,
                     "description": "Enable parameter name hints for functions that are only passed a single argument."
                 },
-                "UnrealAngelscript.inlayHints.typeHintsForAutos": {
+                "CScript.inlayHints.typeHintsForAutos": {
                     "type": "boolean",
                     "default": true,
                     "description": "Show the name of the type as an inlay hint on auto declarations."
                 },
-                "UnrealAngelscript.inlayHints.typeHintsForAutoIgnoredTypes": {
+                "CScript.inlayHints.typeHintsForAutoIgnoredTypes": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -127,7 +127,7 @@
                     "default": [],
                     "description": "Types in this list will never receive a type hint for an auto declaration"
                 },
-                "UnrealAngelscript.inlayHints.parameterHintsIgnoredParameterNames": {
+                "CScript.inlayHints.parameterHintsIgnoredParameterNames": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -145,7 +145,7 @@
                     ],
                     "description": "Parameters with a name included in this list will be ignored for inlay hints."
                 },
-                "UnrealAngelscript.inlayHints.parameterHintsIgnoredFunctionNames": {
+                "CScript.inlayHints.parameterHintsIgnoredFunctionNames": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -153,27 +153,27 @@
                     "default": [],
                     "description": "Functions with a name included in this list will be ignored for inlay hints"
                 },
-                "UnrealAngelscript.inlineValues.showInlineValueForLocalVariables": {
+                "CScript.inlineValues.showInlineValueForLocalVariables": {
                     "type": "boolean",
                     "default": true,
                     "description": "When debugging, show an inline value next to local variable declarations."
                 },
-                "UnrealAngelscript.inlineValues.showInlineValueForParameters": {
+                "CScript.inlineValues.showInlineValueForParameters": {
                     "type": "boolean",
                     "default": true,
                     "description": "When debugging, show an inline value for function parameters."
                 },
-                "UnrealAngelscript.inlineValues.showInlineValueForMemberAssignment": {
+                "CScript.inlineValues.showInlineValueForMemberAssignment": {
                     "type": "boolean",
                     "default": true,
                     "description": "When debugging, show an inline value next to direct assignments of this member variables."
                 },
-                "UnrealAngelscript.inlineValues.showInlineValueForFunctionThisObject": {
+                "CScript.inlineValues.showInlineValueForFunctionThisObject": {
                     "type": "boolean",
                     "default": true,
                     "description": "When debugging, show an inline value above the function declaration to display the this pointer and Owner of the object."
                 },
-                "UnrealAngelscript.scriptIgnorePatterns": {
+                "CScript.scriptIgnorePatterns": {
                     "type": "array",
                     "default": [
                         "**/Saved/**",
@@ -181,7 +181,7 @@
                     ],
                     "description": "Glob patterns to ignore when searching for script files to parse."
                 },
-                "UnrealAngelscript.codeLenses.showCreateBlueprintClasses": {
+                "CScript.codeLenses.showCreateBlueprintClasses": {
                     "type": "array",
                     "default": [
                         "AActor",
@@ -189,27 +189,27 @@
                     ],
                     "description": "Script classes inheriting from the specified classes will have a 'Create Blueprint' prompt above them if they don't already have a blueprint implementation."
                 },
-                "UnrealAngelscript.dataBreakpoints.cppBreakpoints.enable": {
+                "CScript.dataBreakpoints.cppBreakpoints.enable": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Should Data Breakpoints trigger in C++? If not, any Data Breakpoint will surface as an AS breakpoint, potentially missing the C++ callstack."
+                    "description": "Should Data Breakpoints trigger in C++? If not, any Data Breakpoint will surface as an CScript breakpoint, potentially missing the C++ callstack."
                 },
-                "UnrealAngelscript.dataBreakpoints.cppBreakpoints.triggerCount": {
+                "CScript.dataBreakpoints.cppBreakpoints.triggerCount": {
                     "type": "number",
                     "default": 1,
                     "description": "How many times a C++ Data Breakpoint should trigger (silently) before activating and disabling, -1 means it will never disable automatically."
                 },
-                "UnrealAngelscript.dataBreakpoints.asBreakpoints.triggerCount": {
+                "CScript.dataBreakpoints.asBreakpoints.triggerCount": {
                     "type": "number",
                     "default": -1,
-                    "description": "How many times a AS Data Breakpoint should trigger (silently) before activating and disabling, -1 means it will never disable automatically."
+                    "description": "How many times a CScript Data Breakpoint should trigger (silently) before activating and disabling, -1 means it will never disable automatically."
                 },
-                "UnrealAngelscript.projectCodeGeneration.enable": {
+                "CScript.projectCodeGeneration.enable": {
                     "type": "boolean",
                     "default": false,
                     "description": "Should project code generation be enabled? If not, only built-in code generation will be applied."
                 },
-                "UnrealAngelscript.projectCodeGeneration.generators": {
+                "CScript.projectCodeGeneration.generators": {
                     "type": "array",
                     "default": [],
                     "description": "What generators to apply during analysis.",
@@ -441,7 +441,7 @@
                         }
                     }
                 },
-                "UnrealAngelscript.completion.dependencyRestrictions": {
+                "CScript.completion.dependencyRestrictions": {
                     "type": "array",
                     "default": [],
                     "description": "Restrictions to apply for which modules can depend on symbols from which other modules",
@@ -465,10 +465,10 @@
         },
         "languages": [
             {
-                "id": "angelscript",
+                "id": "cscript",
                 "aliases": [
-                    "Angelscript",
-                    "angelscript"
+                    "CScript",
+                    "cscript"
                 ],
                 "extensions": [
                     ".as"
@@ -480,9 +480,9 @@
                 }
             },
             {
-                "id": "angelscript_snippet",
+                "id": "cscript_snippet",
                 "aliases": [
-                    "Angelscript Snippet"
+                    "CScript Snippet"
                 ],
                 "extensions": [],
                 "configuration": "./extension/language-configuration.json"
@@ -490,34 +490,34 @@
         ],
         "grammars": [
             {
-                "language": "angelscript",
-                "scopeName": "source.angelscript",
-                "path": "./extension/syntaxes/angelscript.tmLanguage.json"
+                "language": "cscript",
+                "scopeName": "source.cscript",
+                "path": "./extension/syntaxes/cscript.tmLanguage.json"
             },
             {
-                "language": "angelscript_snippet",
-                "scopeName": "source.angelscript_snippet",
-                "path": "./extension/syntaxes/angelscript_snippet.tmLanguage.json"
+                "language": "cscript_snippet",
+                "scopeName": "source.cscript_snippet",
+                "path": "./extension/syntaxes/cscript_snippet.tmLanguage.json"
             }
         ],
         "configurationDefaults": {
-            "[angelscript]": {
+            "[cscript]": {
                 "editor.tabSize": 4
             }
         },
         "breakpoints": [
             {
-                "language": "angelscript"
+                "language": "cscript"
             }
         ],
         "debuggers": [
             {
-                "type": "angelscript",
-                "label": "Angelscript Debug",
+                "type": "cscript",
+                "label": "CScript Debug",
                 "program": "./extension/out/debugAdapter.js",
                 "runtime": "node",
                 "languages": [
-                    "angelscript"
+                    "cscript"
                 ],
                 "configurationAttributes": {
                     "launch": {
@@ -530,12 +530,12 @@
                             },
                             "port": {
                                 "type": "number",
-                                "description": "Port to AS debug server. If 0, we use the Unreal Connection Port from the extension settings.",
+                                "description": "Port to CScript debug server. If 0, we use the Unreal Connection Port from the extension settings.",
                                 "default:": 0
                             },
                             "hostname": {
                                 "type": "string",
-                                "description": "Hostname to AS debug server",
+                                "description": "Hostname to CScript debug server",
                                 "default:": "localhost"
                             }
                         }
@@ -543,19 +543,19 @@
                 },
                 "initialConfigurations": [
                     {
-                        "type": "angelscript",
+                        "type": "cscript",
                         "request": "launch",
-                        "name": "Debug Angelscript"
+                        "name": "Debug CScript"
                     }
                 ],
                 "configurationSnippets": [
                     {
-                        "label": "Start Angelscript Debugging",
-                        "description": "Debug angelscript code.",
+                        "label": "Start CScript Debugging",
+                        "description": "Debug CScript code.",
                         "body": {
-                            "type": "angelscript",
+                            "type": "cscript",
                             "request": "launch",
-                            "name": "Debug Angelscript"
+                            "name": "Debug CScript"
                         }
                     }
                 ]
@@ -563,26 +563,26 @@
         ],
         "commands": [
             {
-                "command": "angelscript.goToSymbol",
+                "command": "cscript.goToSymbol",
                 "title": "Go to Symbol"
             },
             {
-                "command": "angelscript.paren",
-                "title": "Angelscript Parenthesis Completion",
+                "command": "cscript.paren",
+                "title": "CScript Parenthesis Completion",
                 "enablement": "false"
             },
             {
-                "command": "angelscript.saveAndCreateBlueprint",
-                "title": "Angelscript Save and Create Blueprint",
+                "command": "cscript.saveAndCreateBlueprint",
+                "title": "CScript Save and Create Blueprint",
                 "enablement": "false"
             },
             {
-                "command": "angelscript.saveAndEditAsset",
-                "title": "Angelscript Save and Edit Asset",
+                "command": "cscript.saveAndEditAsset",
+                "title": "CScript Save and Edit Asset",
                 "enablement": "false"
             },
             {
-                "command": "angelscript.debugStopPIE",
+                "command": "cscript.debugStopPIE",
                 "title": "Unreal: Resume Execution and Stop Any Active PIE Sessions",
                 "shortTitle": "Resume and Stop PIE",
                 "icon": "resources/stop_pie.png"
@@ -591,103 +591,104 @@
         "menus": {
             "editor/context": [
                 {
-                    "when": "resourceLangId == angelscript",
-                    "command": "angelscript.goToSymbol",
+                    "when": "resourceLangId == cscript",
+                    "command": "cscript.goToSymbol",
                     "group": "navigation"
                 }
             ],
             "debug/toolBar": [
                 {
-                    "command": "angelscript.debugStopPIE",
-                    "when": "debugType == angelscript && debugState == stopped"
+                    "command": "cscript.debugStopPIE",
+                    "when": "debugType == cscript && debugState == stopped"
                 }
             ]
         },
         "keybindings": [
             {
-                "command": "angelscript.goToSymbol",
+                "command": "cscript.goToSymbol",
                 "key": "alt+g",
                 "when": "editorTextFocus"
             }
         ],
         "semanticTokenScopes": [
             {
-                "language": "angelscript",
+                "language": "cscript",
                 "scopes": {
                     "as_typename": [
-                        "support.type.angelscript"
+                        "support.type.cscript"
                     ],
                     "as_typename_component": [
-                        "support.type.component.angelscript"
+                        "support.type.component.cscript"
                     ],
                     "as_typename_actor": [
-                        "support.type.actor.angelscript"
+                        "support.type.actor.cscript"
                     ],
                     "as_typename_delegate": [
-                        "support.type.delegate.angelscript"
+                        "support.type.delegate.cscript"
                     ],
                     "as_typename_event": [
-                        "support.type.event.angelscript"
+                        "support.type.event.cscript"
                     ],
                     "as_typename_struct": [
-                        "support.type.struct.angelscript"
+                        "support.type.struct.cscript"
                     ],
                     "as_typename_primitive": [
-                        "storage.type.primitive.angelscript"
+                        "storage.type.primitive.cscript"
                     ],
                     "as_namespace": [
-                        "entity.name.namespace.angelscript"
+                        "entity.name.namespace.cscript"
                     ],
                     "as_template_base_type": [
-                        "support.type.angelscript"
+                        "support.type.cscript"
                     ],
                     "as_parameter": [
-                        "variable.parameter.angelscript"
+                        "variable.parameter.cscript"
                     ],
                     "as_local_variable": [
-                        "variable.other.local.angelscript"
+                        "variable.other.local.cscript"
                     ],
                     "as_member_variable": [
-                        "variable.other.property.angelscript"
+                        "variable.other.property.cscript"
                     ],
                     "as_member_accessor": [
-                        "variable.other.property.accessor.angelscript"
+                        "variable.other.property.accessor.cscript"
                     ],
                     "as_global_variable": [
-                        "variable.other.global.angelscript"
+                        "variable.other.global.cscript"
                     ],
                     "as_global_accessor": [
-                        "variable.other.global.accessor.angelscript"
+                        "variable.other.global.accessor.cscript"
                     ],
                     "as_member_function": [
-                        "entity.name.function.member.angelscript"
+                        "entity.name.function.member.cscript"
                     ],
                     "as_global_function": [
-                        "entity.name.function.angelscript"
+                        "entity.name.function.cscript"
                     ],
                     "as_unknown_error": [
                         "invalid"
                     ],
                     "as_unimported_symbol": [
-                        "invalid.unimported.angelscript"
+                        "invalid.unimported.cscript"
                     ],
                     "as_access_specifier": [
-                        "support.type.access_specifier.angelscript"
+                        "support.type.access_specifier.cscript"
                     ]
                 }
             }
         ]
     },
     "scripts": {
+        "typecheck": "npm --prefix extension run typecheck && npm --prefix language-server run typecheck",
         "vscode:prepublish": "npm run compile",
         "compile": "npm run compile:extension && npm run compile:language-server",
-        "compile:extension": "cd extension && node esbuild.js",
-        "compile:language-server": "cd language-server && node esbuild.js",
+        "compile:extension": "npm --prefix extension run build",
+        "compile:language-server": "npm --prefix language-server run build",
         "watch": "npm-run-all -p watch:*",
         "watch:extension": "cd extension && node esbuild.js --watch",
         "watch:language-server": "cd language-server && node esbuild.js --watch",
         "postinstall": "cd extension && npm install && cd ../language-server && npm install && cd ..",
-        "pegjs:compile": "cd language-server/pegjs && peggy angelscript.pegjs --allowed-start-rules start,start_global,start_class,start_enum",
-        "pegjs:test": "cd language-server/pegjs && peggy angelscript.pegjs --allowed-start-rules start,start_global,start_class,start_enum --trace --test-file test.as -S start"
+        "pegjs:compile": "cd language-server/pegjs && peggy cscript.pegjs --allowed-start-rules start,start_global,start_class,start_enum",
+        "pegjs:test": "cd language-server/pegjs && peggy cscript.pegjs --allowed-start-rules start,start_global,start_class,start_enum --trace --test-file test.as -S start"
     }
 }

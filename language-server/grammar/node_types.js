@@ -76,6 +76,10 @@ module.exports = {
 
     AccessDeclaration: indexed ? i++ : "AccessDeclaration",
     AccessClass: indexed ? i++ : "AccessClass",
+    AccessLabel: indexed ? i++ : "AccessLabel",
+    UsingAlias: indexed ? i++ : "UsingAlias",
+    ConstChar: indexed ? i++ : "ConstChar",
+    SizeofLiteral: indexed ? i++ : "SizeofLiteral",
     IncompleteAccessSpecifier: indexed ? i++ : "IncompleteAccessSpecifier",
 }
 

@@ -12,7 +12,8 @@ IndentCaseBlocks: false
 IndentCaseLabels: true
 IndentPPDirectives: BeforeHash
 NamespaceIndentation: All
-AccessModifierOffset: 0
+AccessModifierOffset: -4
+IndentAccessModifiers: false
 
 FixNamespaceComments: false # Don't add namespace comments
 

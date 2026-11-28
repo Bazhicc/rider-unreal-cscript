@@ -1,5 +1,7 @@
 # Rider .7：移除 Java 的迁移与验证
 
+> 命名说明：本文的项目说明已统一为 CScript。带哈希的历史安装包、历史日志中的路径、第三方来源及 UE 实际接口名称保留当时原名；当前构建包为 `build/distributions/CScript-<version>.zip`。
+
 2026-10-11，插件版本 `1.9.4-rider.7`。
 
 Rider 插件已完整迁移到 Kotlin：移除 146 个 Java 源文件、BNF/Flex 输入、GrammarKit/JFlex 构建依赖和 Java 生成任务。
@@ -8,10 +10,10 @@ Rider 插件已完整迁移到 Kotlin：移除 146 个 Java 源文件、BNF/Flex
 
 ## 迁移方式
 
-- `AngelscriptParser.kt` 保留原有递归下降规则、运算符优先级、固定解析节点及恢复规则。
-- `AngelscriptLexer.kt`、`AngelscriptLexerTables.kt` 保留原有 Unicode DFA、字符串、注释及插值字符串状态。
+- `CScriptParser.kt` 保留原有递归下降规则、运算符优先级、固定解析节点及恢复规则。
+- `CScriptLexer.kt`、`CScriptLexerTables.kt` 保留原有 Unicode DFA、字符串、注释及插值字符串状态。
 - `psi/` 中的 Kotlin 接口、实现与访问器保留原有 71 种 PSI 类型和属性接口。
-- `AngelscriptTypes.kt` 保留 token、节点类型和 PSI 工厂映射；引用和命名元素仍使用原有原生实现。
+- `CScriptTypes.kt` 保留 token、节点类型和 PSI 工厂映射；引用和命名元素仍使用原有原生实现。
 - 这些 Kotlin 文件现在是直接维护的源码，构建不生成 Java；`verifyNoJavaSources` 阻止 `src/` 中重新出现 Java 或旧 BNF/Flex 输入。
 
 迁移前已保存可工作的 Java 版编译结果。使用它采集 `src/test/resources/parser-baseline/` 下的对照数据后，

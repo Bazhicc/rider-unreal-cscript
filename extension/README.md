@@ -1,20 +1,24 @@
-Language Server and Debug Adapter for use with the UnrealEngine-Angelscript plugin from https://angelscript.hazelight.se
+# CScript for Visual Studio Code
+
+CScript includes the language server and debug adapter for Unreal Engine scripting projects. Its adapted upstream implementation is documented in [third-party sources](../THIRD_PARTY_NOTICES.md).
 
 ## Getting Started
-After building or downloading the Unreal Editor version with Angelscript
-enabled from the github page linked above, start the editor and use visual
+After building or downloading an Unreal Editor version with the scripting
+integration enabled, start the editor and use visual
 studio code to open the 'Script' folder created in your project directory.
 Your 'Script' folder must be set as the root/opened folder for the extension to
 function.
 
+The shared language server follows the modified CScript engine dialect, including standard operators, C++ literals, dynamic delegate macros, positional calls, access labels and typed ranges. See [syntax coverage](../docs/SYNTAX_COVERAGE.md) for the source of truth and verification scope.
+
 ## Features
 ### Editor Connection
-The unreal-angelscript extension automatically makes a connection to the
+The CScript extension automatically makes a connection to the
 running Unreal Editor instance for most of its functionality. If the editor
 is not running, certain features will not be available.
 
 ### Code Completion
-The extension will try to complete your angelscript code as you type it
+The extension will try to complete your CScript code as you type it
 using normal visual studio code language server features.
 
 ### Error Display
@@ -24,7 +28,7 @@ in the code display and in the problems window.
 
 ### Debugging
 You can start debugging from the Debug sidebar or by pressing F5. While
-debug mode is active, breakpoints can be set in angelscript files and
+debug mode is active, breakpoints can be set in CScript files and
 the unreal editor will automatically break and stop execution when
 they are reached.
 
@@ -32,14 +36,14 @@ Hitting 'Stop' on the debug toolbar will not close the unreal editor,
 it merely stops the debug connection, causing breakpoints to be ignored.
 
 When the debug connection is active, any exceptions that occur during
-angelscript execution will automatically cause the editor and visual
+CScript execution will automatically cause the editor and visual
 studio code to pause execution and show the exception.
 
 ### Go to Symbol
 The default visual studio code 'Go to Definition' (F12) is implemented for
-angelscript symbols. A separate command is added to the right click menu
+CScript symbols. A separate command is added to the right click menu
 (default shortcut: Alt+G), named 'Go to Symbol'. This command functions
-identically to 'Go to Definition' for angelscript symbols.
+identically to 'Go to Definition' for CScript symbols.
 
 If you have the Unreal Editor open as well as Visual Studio proper showing
 the C++ source code for unreal, the extension will try to use its
@@ -50,7 +54,7 @@ This uses the standard unreal source navigation system, which is only
 implemented for classes and functions.
 
 ### More Language Features
-This extension acts as a full language server for angelscript code. This includes
+This extension acts as a full language server for CScript code. This includes
 semantic highlighting, signature help, reference search, rename symbol and a number
 of helpful code actions and quickfixes.
 
@@ -73,43 +77,43 @@ For example, to add extra colors to the default vscode dark theme:
 		"[Default Dark+]": {
 			"textMateRules": [
 				{
-					"scope": "support.type.component.angelscript",
+					"scope": "support.type.component.cscript",
 					"settings": {
 						"foreground": "#4ec962"
 					}
 				},
 				{
-					"scope": "support.type.actor.angelscript",
+					"scope": "support.type.actor.cscript",
 					"settings": {
 						"foreground": "#2eb0c9"
 					}
 				},
 				{
-					"scope": "variable.parameter.angelscript",
+					"scope": "variable.parameter.cscript",
 					"settings": {
 						"foreground": "#ffe5d9"
 					}
 				},
 				{
-					"scope": "variable.other.local.angelscript",
+					"scope": "variable.other.local.cscript",
 					"settings": {
 						"foreground": "#e8ffed"
 					}
 				},
 				{
-					"scope": "variable.other.global.angelscript",
+					"scope": "variable.other.global.cscript",
 					"settings": {
 						"foreground": "#b99cfe"
 					}
 				},
 				{
-					"scope": "variable.other.global.accessor.angelscript",
+					"scope": "variable.other.global.accessor.cscript",
 					"settings": {
 						"foreground": "#b99cfe"
 					}
 				},
 				{
-					"scope": "entity.name.function.angelscript",
+					"scope": "entity.name.function.cscript",
 					"settings": {
 						"foreground": "#b99cfe"
 					}

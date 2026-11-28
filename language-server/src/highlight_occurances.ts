@@ -1,4 +1,4 @@
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 
 import { Range, Position, Location, DocumentHighlight, DocumentHighlightKind } from "vscode-languageserver";
 
@@ -22,16 +22,16 @@ export function HighlightOccurances(uri : string, position : Position) : Array<D
         return null;
 
     // Unknown symbols cannot be highlighted
-    if (findSymbol.type == scriptfiles.ASSymbolType.UnknownError)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.UnknownError)
         return null;
 
     let scopeLimited = false;
-    if (findSymbol.type == scriptfiles.ASSymbolType.LocalVariable)
+    if (findSymbol.type == scriptfiles.CScriptSymbolType.LocalVariable)
         scopeLimited = true;
-    else if (findSymbol.type == scriptfiles.ASSymbolType.Parameter)
+    else if (findSymbol.type == scriptfiles.CScriptSymbolType.Parameter)
         scopeLimited = true;
 
-    let declaredScope : scriptfiles.ASScope = null;
+    let declaredScope : scriptfiles.CScriptScope = null;
 
     if (scopeLimited)
     {

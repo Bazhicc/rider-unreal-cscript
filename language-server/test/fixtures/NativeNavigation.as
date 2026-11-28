@@ -1,16 +1,16 @@
-struct FOverloadValue { int Value; }
-struct FNonPOD { int Value; FString Text; }
-class AActorFixture : AActor
-{
+struct FOverloadValue { int Value; };
+struct FNonPOD { int Value; FString Text; };
+class AActorFixture : public AActor
+{ public:
     TMap<FOverloadValue, FNonPOD> DynamicScoresByKey;
     int AddScore(int Amount) { return Amount; }
     int NativeCallProbe()
     {
-        return UAtocNativeCallFixture::Invoke(this, n"AddScore", AddScore(1), AddScore(2));
+        return UAtocNativeCallFixture::Invoke(this, FName(TEXT("AddScore")), AddScore(1), AddScore(2));
     }
     void ReplaceDynamicScores()
     {
-        for (auto It : DynamicScoresByKey)
+        for (auto It = DynamicScoresByKey.Iterator(); It.CanProceed; It.Proceed())
         {
             if (It.GetKey().Value == 2)
             {
@@ -25,26 +25,26 @@ class AActorFixture : AActor
             Copy.GetValue().Value += 1;
         }
     }
-}
+};
 AActorFixture SpawnFixtureActor()
 {
     return SpawnActor(AActorFixture);
-}
+};
 void MoreNativeForms(AActorFixture Actor, TArray<FNonPOD> Items, TMap<int, TArray<FNonPOD>> Nested)
 {
     auto Spawned = SpawnActor(AActorFixture);
     Spawned.AddScore(3);
-    auto NamedSpawned = SpawnActor(Class: AActorFixture);
+    auto NamedSpawned = SpawnActor(AActorFixture);
     NamedSpawned.AddScore(4);
-    SpawnActor(Class: AActorFixture).AddScore(5);
-    auto ReorderedSpawned = SpawnActor(bDeferredSpawn: true, Class: AActorFixture);
+    SpawnActor(AActorFixture).AddScore(5);
+    auto ReorderedSpawned = SpawnActor(AActorFixture, true);
     ReorderedSpawned.AddScore(6);
     AActor Parent = Actor;
     Parent.GetActorLocation().X += 1;
     auto Iterator = Actor.DynamicScoresByKey.Iterator();
     Iterator.GetValue().Text = "Changed";
     for (auto Value : Items) { Value.Value += 1; }
-    for (auto Outer : Nested) { for (auto Value : Outer.GetValue()) { Value.Text = "Nested"; } }
+    for (auto Outer : Nested) { for (auto Value : Outer.Value) { Value.Text = "Nested"; } }
     auto Mode = EFixtureMode::Second;
     auto Length = MathFixture::Length(1.0);
     auto Now = GlobalClock();
@@ -54,14 +54,14 @@ void MoreNativeForms(AActorFixture Actor, TArray<FNonPOD> Items, TMap<int, TArra
     Actor.SharedNativeName();
     UAtocNativeCallFixture::LaterAdded(Actor);
     Iterator.LaterAdded();
-}
+};
 // A name-only search must not select these unrelated members.
-class WrongOwner { void SharedNativeName() {} int Health; }
+class WrongOwner { public: void SharedNativeName() {} int Health; }
 int GlobalClock(int Unrelated) { return Unrelated; }
 
 void ContainerNavigation(TMap<int, FName> Map, TSet<int> Set)
 {
-    Map.Add(1, n"One");
+    Map.Add(1, FName(TEXT("One")));
     Map.Contains(1);
     Map.Remove(1);
     Map.FindOrAdd(2);

@@ -1,10 +1,10 @@
-import * as parser from './as_parser';
+import * as parser from './cscript_parser';
 import * as glob from 'glob';
 import * as fs from 'fs';
 
 import { performance } from "perf_hooks";
 
-let as_modules : parser.ASModule[] = [];
+let as_modules : parser.CScriptModule[] = [];
 glob.glob(process.argv[2]+"\\**\\*.as", null, function(err : any, files : any)
 {
     for (let filename of files)

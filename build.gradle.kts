@@ -39,12 +39,31 @@ intellijPlatform {
             untilBuild = "261.*"
         }
         changeNotes = """
+            <h3>1.0.5</h3>
+            <ul>
+                <li>Avoid the preliminary Clang-Format pass when brace policies do not depend on formatted line breaks.</li>
+                <li>Reuse tokenization and reduce allocations while retaining token-preservation checks and line-dependent brace behavior.</li>
+            </ul>
+            <h3>1.0.4</h3>
+            <ul>
+                <li>Speed up control-flow brace formatting by locating trailing comments without repeated full-file scans.</li>
+                <li>Preserve comment attachment and add a 50,000-branch performance regression.</li>
+            </ul>
+            <h3>1.0.3</h3>
+            <ul>
+                <li>Align access labels with their class and indent members one level in the bundled default Clang-Format style.</li>
+            </ul>
+            <h3>1.0.2</h3>
+            <ul>
+                <li>Fix prolonged UI freezes when formatting large CScript files by indexing protected source ranges.</li>
+                <li>Honor formatting cancellation and add large-file performance and boundary regressions.</li>
+            </ul>
             <h3>1.0.1</h3>
             <ul>
-                <li>Fix false syntax errors for #ifdef and #ifndef conditional branches.</li>
-                <li>Preserve escaped quotes in string literals, default parameters, and interpolation expressions.</li>
-                <li>Keep string token boundaries and offsets stable when restarting the lexer.</li>
-                <li>Add syntax regression coverage and clarify the plugin description and setup requirements.</li>
+                <li>Adapt syntax parsing and language services to the modified CScript engine dialect.</li>
+                <li>Support standard operators, conversion functions, access labels, scoped enums, base constructor initializers, and dynamic delegate macros.</li>
+                <li>Recognize C++ character, wide/raw string and suffixed numeric literals, literal concatenation, sizeof and three-way comparison.</li>
+                <li>Update positional argument completion, static linkage, access visibility and range element inference.</li>
             </ul>
         """.trimIndent()
     }
@@ -104,7 +123,7 @@ val buildLanguageServer by tasks.registering(Exec::class) {
     workingDir("language-server")
     commandLine(npmPrefix + listOf("run", "build", "--", "--production"))
     inputs.files(fileTree("language-server/src"), fileTree("language-server/grammar"),
-        fileTree("language-server/pegjs"), file("language-server/esbuild.js"))
+        fileTree("language-server/pegjs"), file("language-server/esbuild.js"), file("language-server/tsconfig.json"))
     outputs.file("language-server/dist/server.js")
 }
 
@@ -147,8 +166,11 @@ tasks.processResources {
 
 tasks.test {
     systemProperty("java.awt.headless", "true")
-    providers.gradleProperty("testEngineSource").orNull?.let { systemProperty("angelscript.test.engineSource", it) }
-    providers.gradleProperty("testScriptRoot").orNull?.let { systemProperty("angelscript.test.scriptRoot", it) }
+    providers.gradleProperty("testEngineSource").orNull?.let { systemProperty("cscript.test.engineSource", it) }
+    providers.gradleProperty("testScriptRoot").orNull?.let { systemProperty("cscript.test.scriptRoot", it) }
+    providers.gradleProperty("hotfixScriptRoot").orNull?.let { systemProperty("cscript.test.hotfixScriptRoot", it) }
+    providers.gradleProperty("testRiderConfig").orNull?.let { systemProperty("cscript.test.riderConfig", it) }
+    providers.gradleProperty("updateParserBaseline").orNull?.let { systemProperty("cscript.test.updateParserBaseline", it) }
 }
 
 // Exercise native editor highlighting without relying on a bundled grammar plugin.
@@ -159,15 +181,15 @@ tasks.prepareTestSandbox {
 // Build against the same installed Rider SDK used for JVM compilation; ship only our backend assembly.
 val buildNativeBackend by tasks.registering(Exec::class) {
     val riderPath = intellijPlatform.platformPath
-    commandLine("dotnet", "build", "backend/UnrealAngelscript.Rider.csproj", "--nologo", "--ignore-failed-sources",
+    commandLine("dotnet", "build", "backend/CScript.Rider.csproj", "--nologo", "--ignore-failed-sources",
         "-p:RiderBackendPath=${riderPath.resolve("lib/ReSharperHost")}")
     inputs.files(fileTree("backend") { include("*.cs", "*.csproj", "*.props") })
     inputs.property("riderPath", riderPath.toString())
-    outputs.file("build/backend/bin/net9.0/ReSharperPlugin.UnrealAngelscript.dll")
+    outputs.file("build/backend/bin/net9.0/ReSharperPlugin.CScript.dll")
 }
 tasks.prepareSandbox {
     dependsOn(buildNativeBackend)
-    from("build/backend/bin/net9.0/ReSharperPlugin.UnrealAngelscript.dll") { into("${rootProject.name}/dotnet") }
+    from("build/backend/bin/net9.0/ReSharperPlugin.CScript.dll") { into("${rootProject.name}/dotnet") }
 }
 
 val buildNativeBackendTests by tasks.registering(Exec::class) {
@@ -176,22 +198,22 @@ val buildNativeBackendTests by tasks.registering(Exec::class) {
         "-p:RiderBackendPath=${riderPath.resolve("lib/ReSharperHost")}")
     inputs.files(fileTree("backend") { include("**/*.cs", "**/*.csproj", "**/*.props"); exclude("**/obj/**") })
     inputs.property("riderPath", riderPath.toString())
-    outputs.file("build/backend-tests/bin/net9.0/UnrealAngelscript.Backend.Tests.dll")
+    outputs.file("build/backend-tests/bin/net9.0/CScript.Backend.Tests.dll")
 }
 val testNativeBackend by tasks.registering(Exec::class) {
     dependsOn(buildNativeBackendTests)
-    commandLine("dotnet", "build/backend-tests/bin/net9.0/UnrealAngelscript.Backend.Tests.dll",
+    commandLine("dotnet", "build/backend-tests/bin/net9.0/CScript.Backend.Tests.dll",
         intellijPlatform.platformPath.resolve("lib/ReSharperHost").toString())
 }
 tasks.test {
     dependsOn(buildNativeBackendTests)
-    systemProperty("angelscript.test.riderBackend", intellijPlatform.platformPath.resolve("lib/ReSharperHost").toString())
-    systemProperty("angelscript.test.backendHarness", layout.buildDirectory.file("backend-tests/bin/net9.0/UnrealAngelscript.Backend.Tests.dll").get().asFile.absolutePath)
+    systemProperty("cscript.test.riderBackend", intellijPlatform.platformPath.resolve("lib/ReSharperHost").toString())
+    systemProperty("cscript.test.backendHarness", layout.buildDirectory.file("backend-tests/bin/net9.0/CScript.Backend.Tests.dll").get().asFile.absolutePath)
 }
 
 val testLanguageServer by tasks.registering(Exec::class) {
     dependsOn(buildLanguageServer)
     workingDir("language-server")
-    commandLine("node", "--test", "test/rider-lsp.test.cjs", "test/native-types.test.cjs")
+    commandLine("node", "--test", "test/rider-lsp.test.cjs", "test/native-types.test.cjs", "test/hotfix-syntax.test.cjs")
 }
 tasks.check { dependsOn(testLanguageServer, testNativeBackend) }

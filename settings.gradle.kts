@@ -1,1 +1,1 @@
-rootProject.name = "UnrealAngelscript"
+rootProject.name = "CScript"

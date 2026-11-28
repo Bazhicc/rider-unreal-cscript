@@ -1,10 +1,10 @@
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as symbols from './symbols';
 import { ResponseError } from 'vscode-languageserver';
 
-type NativeSymbol = ReturnType<typeof symbols.GetCppSymbolInfo>;
-const modules = new WeakMap<scriptfiles.ASModule, {
-    semantic: scriptfiles.ASSemanticSymbol[], document: any,
+type NativeSymbol = ReturnType<typeof symbols.GetCppSymbolInfo> & { alternatives?: NativeSymbol[] };
+const modules = new WeakMap<scriptfiles.CScriptModule, {
+    semantic: scriptfiles.CScriptSemanticSymbol[], document: any,
     references: { location: any, symbol: NativeSymbol, text: string }[]
 }>();
 
@@ -41,6 +41,6 @@ export async function FindNativeReferences(names: string[], cppName: string, can
     if (cancelled()) throw new ResponseError(-32800, 'Search cancelled');
     if (snapshots.some(({ module, index }) => !module.exists || !module.resolved ||
         module.semanticSymbols !== index.semantic || module.textDocument !== index.document))
-        throw new ResponseError(-32801, 'AngelScript sources changed during search; retry Find Usages');
+        throw new ResponseError(-32801, 'CScript sources changed during search; retry Find Usages');
     return result;
 }

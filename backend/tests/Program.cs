@@ -10,7 +10,7 @@ using JetBrains.ReSharper.Psi.Modules;
 using JetBrains.ReSharper.Psi.Search;
 using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.Util.DataStructures;
-using ReSharperPlugin.UnrealAngelscript;
+using ReSharperPlugin.CScript;
 
 internal static class Program
 {

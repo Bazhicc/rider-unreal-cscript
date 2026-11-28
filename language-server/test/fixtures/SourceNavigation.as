@@ -1,5 +1,5 @@
-class AOfflineActor : AActor
-{
+class AOfflineActor : public AActor
+{ public:
     TMap<int, int> Values;
     TSet<int> UniqueValues;
     TMap<FName, FVector> Points;
@@ -22,12 +22,12 @@ class AOfflineActor : AActor
         UniqueValues.Empty();
         UniqueValues.Num();
         GetActorLocation();
-        UAtocNativeCallFixture::Invoke(this, n"Callback", 1, 2);
+        UAtocNativeCallFixture::Invoke(this, FName(TEXT("Callback")), 1, 2);
         SpawnActor(AOfflineActor);
     }
     void IterateOffline()
     {
-        for (auto MapIt : Points)
+        for (auto MapIt = Points.Iterator(); MapIt.CanProceed; MapIt.Proceed())
         {
             MapIt.GetKey();
             FVector Value = MapIt.GetValue();
@@ -42,6 +42,6 @@ class AOfflineActor : AActor
         for (auto Vector : Vectors) Vector.X += 1;
         for (auto Vector : UniqueVectors) Vector.X += 1;
     }
-}
+};
 void UseEnum(ETeleportType Mode) {}
 void UnresolvedReceiver() { Unknown.GetActorLocation(); }

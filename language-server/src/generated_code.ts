@@ -1,5 +1,5 @@
 import { assert } from 'console';
-import * as scriptfiles from './as_parser';
+import * as scriptfiles from './cscript_parser';
 import * as typedb from './database';
 
 interface ProjectCodeGenerationSettings
@@ -67,7 +67,7 @@ export function GetProjectCodeGenerationSettings() : ProjectCodeGenerationSettin
     return ProjectCodeGenerationSettings;
 }
 
-export function ProcessScriptTypeGeneratedCode(dbtype : typedb.DBType, asmodule : scriptfiles.ASModule)
+export function ProcessScriptTypeGeneratedCode(dbtype : typedb.DBType, asmodule : scriptfiles.CScriptModule)
 {
     // Code that all delegate structs have
     if (dbtype.isEvent || dbtype.isDelegate)
@@ -100,7 +100,7 @@ export function ProcessScriptTypeGeneratedCode(dbtype : typedb.DBType, asmodule 
             AddGeneratedCodeForSubsystem(asmodule, dbtype, nsType);
 
         // Hazelight-specific generated code only if it's configured on
-        if (scriptfiles.GetScriptSettings().useAngelscriptHaze)
+        if (scriptfiles.GetScriptSettings().useCScriptHaze)
             AddHazeGeneratedCode(asmodule, dbtype, nsType);
 
         // Project-specific generated code only if it's configured on
@@ -120,7 +120,7 @@ export function ProcessScriptTypeGeneratedCode(dbtype : typedb.DBType, asmodule 
     }
 }
 
-function AddGlobalFunction(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, namespace : typedb.DBNamespace, name : string) : typedb.DBMethod
+function AddGlobalFunction(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, namespace : typedb.DBNamespace, name : string) : typedb.DBMethod
 {
     let method = new typedb.DBMethod();
     method.name = name;
@@ -155,7 +155,7 @@ function AddProperty(dbtype : typedb.DBType, name : string) : typedb.DBProperty
     return prop;
 }
 
-function AddGeneratedCodeForUObject(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddGeneratedCodeForUObject(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     if (!scriptfiles.GetScriptSettings().deprecateStaticClass && !scriptfiles.GetScriptSettings().disallowStaticClass)
     {
@@ -166,7 +166,7 @@ function AddGeneratedCodeForUObject(asmodule : scriptfiles.ASModule, dbtype : ty
     }
 }
 
-function AddGeneratedCodeForUActorComponent(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddGeneratedCodeForUActorComponent(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     {
         let method = AddGlobalFunction(asmodule, dbtype, nsType, "Get");
@@ -199,7 +199,7 @@ function AddGeneratedCodeForUActorComponent(asmodule : scriptfiles.ASModule, dbt
     }
 }
 
-function AddGeneratedCodeForAActor(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddGeneratedCodeForAActor(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     if (!scriptfiles.GetScriptSettings().disallowActorGenerics && !scriptfiles.GetScriptSettings().deprecateActorGenerics)
     {
@@ -216,7 +216,7 @@ function AddGeneratedCodeForAActor(asmodule : scriptfiles.ASModule, dbtype : typ
     }
 }
 
-function AddGeneratedCodeForSubsystem(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddGeneratedCodeForSubsystem(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     if (dbtype.inheritsFrom("ULocalPlayerSubsystem"))
     {
@@ -247,7 +247,7 @@ function AddGeneratedCodeForSubsystem(asmodule : scriptfiles.ASModule, dbtype : 
     }
 }
 
-function AddGeneratedCodeForDelegate(dbtype : typedb.DBType, asmodule : scriptfiles.ASModule)
+function AddGeneratedCodeForDelegate(dbtype : typedb.DBType, asmodule : scriptfiles.CScriptModule)
 {
     {
         let method = AddMethod(dbtype, "IsBound");
@@ -392,7 +392,7 @@ function AddGeneratedCodeForDelegate(dbtype : typedb.DBType, asmodule : scriptfi
     return dbtype;
 }
 
-function AddHazeGeneratedCode(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddHazeGeneratedCode(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     if (dbtype.inheritsFrom("UHazeComposableSettings"))
         AddGeneratedCodeForUHazeComposableSettings(asmodule, dbtype, nsType);
@@ -400,7 +400,7 @@ function AddHazeGeneratedCode(asmodule : scriptfiles.ASModule, dbtype : typedb.D
         AddGeneratedCodeForUHazeEffectEventHandler(asmodule, dbtype, nsType);
 }
 
-function AddGeneratedCodeForUHazeComposableSettings(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddGeneratedCodeForUHazeComposableSettings(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     {
         let method = AddGlobalFunction(asmodule, dbtype, nsType, "GetSettings");
@@ -475,7 +475,7 @@ function AddGeneratedCodeForUHazeComposableSettings(asmodule : scriptfiles.ASMod
     });
 }
 
-function AddGeneratedCodeForUHazeEffectEventHandler(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
+function AddGeneratedCodeForUHazeEffectEventHandler(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace)
 {
     dbtype.forEachSymbol(function (sym : typedb.DBSymbol)
     {
@@ -520,7 +520,7 @@ function AddGeneratedCodeForUHazeEffectEventHandler(asmodule : scriptfiles.ASMod
     });
 }
 
-function ApplyProjectGeneratedCode(asmodule : scriptfiles.ASModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace, generator : Generator) {
+function ApplyProjectGeneratedCode(asmodule : scriptfiles.CScriptModule, dbtype : typedb.DBType, nsType : typedb.DBNamespace, generator : Generator) {
     let Replace = (value : string, replacements : [string, string][]) => {
         for (let [token, replacement] of replacements) {
             value = value.replace(new RegExp(`\{${token}\}`, 'g'), replacement);

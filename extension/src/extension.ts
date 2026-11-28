@@ -11,15 +11,15 @@ import { LanguageClient, LanguageClientOptions, ServerOptions, Definition, Trans
 
 import * as vscode from 'vscode';
 import { WorkspaceFolder, DebugConfiguration, ProviderResult, CancellationToken } from 'vscode';
-import { ASDebugSession } from './debug';
+import { CScriptDebugSession } from './debug';
 import * as Net from 'net';
 import { ClientRequest } from 'http';
 
-const GetModuleForSymbolRequest = new RequestType<TextDocumentPositionParams, string, void>('angelscript/getModuleForSymbol');
-const ProvideInlineValuesRequest = new RequestType<TextDocumentPositionParams, any[], void>('angelscript/provideInlineValues');
-const GetAPIRequest = new RequestType<any, any[], void>('angelscript/getAPI');
-const GetAPIDetailsRequest = new RequestType<any, string, void>('angelscript/getAPIDetails');
-const GetAPISearchRequest = new RequestType<any, any[], void>('angelscript/getAPISearch');
+const GetModuleForSymbolRequest = new RequestType<TextDocumentPositionParams, string, void>('cscript/getModuleForSymbol');
+const ProvideInlineValuesRequest = new RequestType<TextDocumentPositionParams, any[], void>('cscript/provideInlineValues');
+const GetAPIRequest = new RequestType<any, any[], void>('cscript/getAPI');
+const GetAPIDetailsRequest = new RequestType<any, string, void>('cscript/getAPIDetails');
+const GetAPISearchRequest = new RequestType<any, any[], void>('cscript/getAPISearch');
 
 export function activate(context: ExtensionContext) {
 
@@ -38,39 +38,39 @@ export function activate(context: ExtensionContext) {
     // Options to control the language client
     let clientOptions: LanguageClientOptions = {
         // Register the server for plain text documents
-        documentSelector: [{scheme: 'file', language: 'angelscript'}],
+        documentSelector: [{scheme: 'file', language: 'cscript'}],
         synchronize: {
             fileEvents: workspace.createFileSystemWatcher('**/*.as'),
-            configurationSection: "UnrealAngelscript",
+            configurationSection: "CScript",
         }
     }
 
-    console.log("Activate angelscript extension");
+    console.log("Activate CScript extension");
 
     // Create the language client and start the client.
-    let client = new LanguageClient('angelscriptLanguageServer', 'Angelscript Language Server', serverOptions, clientOptions)
+    let client = new LanguageClient('cscriptLanguageServer', 'CScript Language Server', serverOptions, clientOptions)
     let started_client = client.start();
 
-    client.onNotification("angelscript/wantSave", (uri : string) => {
+    client.onNotification("cscript/wantSave", (uri : string) => {
         setTimeout(() => vscode.workspace.saveAll(), 100);
     });
 
     // register a configuration provider for 'mock' debug type
-    const provider = new ASConfigurationProvider();
-    context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('angelscript', provider));
+    const provider = new CScriptConfigurationProvider();
+    context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('cscript', provider));
     context.subscriptions.push(provider);
 
-    let evaluatableExpressionProvider = new ASEvaluateableExpressionProvider();
-    context.subscriptions.push(vscode.languages.registerEvaluatableExpressionProvider('angelscript', evaluatableExpressionProvider));
+    let evaluatableExpressionProvider = new CScriptEvaluateableExpressionProvider();
+    context.subscriptions.push(vscode.languages.registerEvaluatableExpressionProvider('cscript', evaluatableExpressionProvider));
 
     // Register 'Go To Symbol'
-    let goToSymbol = vscode.commands.registerCommand('angelscript.goToSymbol', (location : any) => {
+    let goToSymbol = vscode.commands.registerCommand('cscript.goToSymbol', (location : any) => {
         vscode.commands.executeCommand("editor.action.goToImplementation", location);
     });
 
     context.subscriptions.push(goToSymbol);
 
-    let completionParen = vscode.commands.registerCommand('angelscript.paren', () =>
+    let completionParen = vscode.commands.registerCommand('cscript.paren', () =>
     {
         let activeEditor = vscode.window.activeTextEditor;
         if (activeEditor != null)
@@ -102,7 +102,7 @@ export function activate(context: ExtensionContext) {
             }
             else if (char_number >= text_line.text.length || text_line.text[char_number] != '(')
             {
-                let parenConfig = vscode.workspace.getConfiguration("UnrealAngelscript");
+                let parenConfig = vscode.workspace.getConfiguration("CScript");
                 if (!parenConfig.get("insertParenthesisOnFunctionCompletion"))
                     return;
 
@@ -123,7 +123,7 @@ export function activate(context: ExtensionContext) {
     });
     context.subscriptions.push(completionParen);
 
-    let saveAndCreateBlueprint = vscode.commands.registerCommand('angelscript.saveAndCreateBlueprint',
+    let saveAndCreateBlueprint = vscode.commands.registerCommand('cscript.saveAndCreateBlueprint',
         function(uri : string, className : string)
         {
             let activeEditor = vscode.window.activeTextEditor;
@@ -136,20 +136,20 @@ export function activate(context: ExtensionContext) {
                         {
                             setTimeout(function()
                             {
-                                vscode.commands.executeCommand('angelscript.createBlueprint', className);
+                                vscode.commands.executeCommand('cscript.createBlueprint', className);
                             }, 300);
                         }
                     );
                 }
                 else
                 {
-                    vscode.commands.executeCommand('angelscript.createBlueprint', className);
+                    vscode.commands.executeCommand('cscript.createBlueprint', className);
                 }
             }
         });
     context.subscriptions.push(saveAndCreateBlueprint);
 
-    let saveAndEditAsset = vscode.commands.registerCommand('angelscript.saveAndEditAsset',
+    let saveAndEditAsset = vscode.commands.registerCommand('cscript.saveAndEditAsset',
         function(uri : string, assetPath : string)
         {
             let activeEditor = vscode.window.activeTextEditor;
@@ -162,50 +162,50 @@ export function activate(context: ExtensionContext) {
                         {
                             setTimeout(function()
                             {
-                                vscode.commands.executeCommand('angelscript.editAsset', assetPath);
+                                vscode.commands.executeCommand('cscript.editAsset', assetPath);
                             }, 300);
                         }
                     );
                 }
                 else
                 {
-                    vscode.commands.executeCommand('angelscript.editAsset', assetPath);
+                    vscode.commands.executeCommand('cscript.editAsset', assetPath);
                 }
             }
         });
     context.subscriptions.push(saveAndEditAsset);
 
-    let stopPIE = vscode.commands.registerCommand('angelscript.debugStopPIE',
+    let stopPIE = vscode.commands.registerCommand('cscript.debugStopPIE',
         function()
         {
             if (vscode.debug.activeDebugSession)
-                vscode.debug.activeDebugSession.customRequest("angelscript/stopPIE");
+                vscode.debug.activeDebugSession.customRequest("cscript/stopPIE");
         });
     context.subscriptions.push(stopPIE);
 
-    console.log("Done activating angelscript extension");
+    console.log("Done activating CScript extension");
 
-    let apiTree = new ASApiTreeProvider(client);
-    let apiSearch = new ASApiSearchProvider(client);
-    let apiDetails = new ASApiDetailsProvider(client);
+    let apiTree = new CScriptApiTreeProvider(client);
+    let apiSearch = new CScriptApiSearchProvider(client);
+    let apiDetails = new CScriptApiDetailsProvider(client);
 
     apiSearch.tree = apiTree;
 
-    vscode.window.registerTreeDataProvider("angelscript-api-list", apiTree);
-    vscode.window.registerWebviewViewProvider("angelscript-api-search", apiSearch);
-    vscode.window.registerWebviewViewProvider("angelscript-api-details", apiDetails);
-    vscode.commands.registerCommand("angelscript-api-list.view-details", function (data : any)
+    vscode.window.registerTreeDataProvider("cscript-api-list", apiTree);
+    vscode.window.registerWebviewViewProvider("cscript-api-search", apiSearch);
+    vscode.window.registerWebviewViewProvider("cscript-api-details", apiDetails);
+    vscode.commands.registerCommand("cscript-api-list.view-details", function (data : any)
     {
         apiDetails.showDetails(data);
     });
 }
 
-class ASApiSearchProvider implements vscode.WebviewViewProvider
+class CScriptApiSearchProvider implements vscode.WebviewViewProvider
 {
     webview : vscode.Webview;
     client : LanguageClient;
     searchHtml : string;
-    tree : ASApiTreeProvider;
+    tree : CScriptApiTreeProvider;
 
     constructor(client : LanguageClient)
     {
@@ -215,7 +215,7 @@ class ASApiSearchProvider implements vscode.WebviewViewProvider
             id="search"
             type="text"
             style="width: 100%; display: block; padding: 5px; font-size: 130%; background: inherit; border: 1px solid gray; color: inherit;"
-            placeholder="Search Angelscript API"
+            placeholder="Search CScript API"
         />
 
         <script>
@@ -255,7 +255,7 @@ class ASApiSearchProvider implements vscode.WebviewViewProvider
     }
 }
 
-class ASApiDetailsProvider implements vscode.WebviewViewProvider
+class CScriptApiDetailsProvider implements vscode.WebviewViewProvider
 {
     webview : vscode.Webview;
     client : LanguageClient;
@@ -304,13 +304,13 @@ class ASApiDetailsProvider implements vscode.WebviewViewProvider
     }
 }
 
-class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
+class CScriptApiTreeProvider implements vscode.TreeDataProvider<CScriptApiItem>
 {
     client : LanguageClient;
     search : string;
 
-    private _onDidChangeTreeData: vscode.EventEmitter<ASApiItem | undefined | void> = new vscode.EventEmitter<ASApiItem | undefined | void>();
-	readonly onDidChangeTreeData: vscode.Event<ASApiItem | undefined | void> = this._onDidChangeTreeData.event;
+    private _onDidChangeTreeData: vscode.EventEmitter<CScriptApiItem | undefined | void> = new vscode.EventEmitter<CScriptApiItem | undefined | void>();
+	readonly onDidChangeTreeData: vscode.Event<CScriptApiItem | undefined | void> = this._onDidChangeTreeData.event;
 
     constructor(client : LanguageClient)
     {
@@ -322,12 +322,12 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
         this._onDidChangeTreeData.fire();
     }
 
-    getTreeItem(element: ASApiItem)
+    getTreeItem(element: CScriptApiItem)
     {
         return element;
     }
 
-    getChildren(element?: ASApiItem) : Thenable<ASApiItem[]>
+    getChildren(element?: CScriptApiItem) : Thenable<CScriptApiItem[]>
     {
         let request;
         if (element)
@@ -340,7 +340,7 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
         return request.then(
             function (values : any[])
             {
-                let items = new Array<ASApiItem>();
+                let items = new Array<CScriptApiItem>();
                 for (let api of values)
                 {
                     if (api.type == "namespace")
@@ -352,7 +352,7 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
                             let parts = label.split("::");
                             label = parts[parts.length - 2] + "::";
                         }
-                        let item = new ASApiItem(label, vscode.TreeItemCollapsibleState.Collapsed);
+                        let item = new CScriptApiItem(label, vscode.TreeItemCollapsibleState.Collapsed);
                         item.type = api.type;
                         item.data = api.data;
                         item.id = `__ns_${api.id}`;
@@ -361,13 +361,13 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
                     }
                     else if (api.type == "function")
                     {
-                        let item = new ASApiItem(api.label);
+                        let item = new CScriptApiItem(api.label);
                         item.id = `__fun_${api.id}`;
                         item.data = api.data;
                         item.type = api.type;
                         item.command = {
                             "title": "View Details",
-                            "command": "angelscript-api-list.view-details",
+                            "command": "cscript-api-list.view-details",
                             "arguments": [api.data],
                         };
                         item.iconPath = new vscode.ThemeIcon("symbol-function", new vscode.ThemeColor("terminal.ansiBrightYellow"));
@@ -375,13 +375,13 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
                     }
                     else if (api.type == "property")
                     {
-                        let item = new ASApiItem(api.label);
+                        let item = new CScriptApiItem(api.label);
                         item.id = `__prop_${api.id}`;
                         item.data = api.data;
                         item.type = api.type;
                         item.command = {
                             "title": "View Details",
-                            "command": "angelscript-api-list.view-details",
+                            "command": "cscript-api-list.view-details",
                             "arguments": [api.data],
                         };
                         item.iconPath = new vscode.ThemeIcon("symbol-field", new vscode.ThemeColor("terminal.ansiBrightCyan"));
@@ -394,7 +394,7 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
         );
     }
 
-    resolveTreeItem(item: vscode.TreeItem, element: ASApiItem, token: CancellationToken): ProviderResult<vscode.TreeItem>
+    resolveTreeItem(item: vscode.TreeItem, element: CScriptApiItem, token: CancellationToken): ProviderResult<vscode.TreeItem>
     {
         return this.client.sendRequest(GetAPIDetailsRequest, element.data).then(
             function (details : string)
@@ -407,14 +407,14 @@ class ASApiTreeProvider implements vscode.TreeDataProvider<ASApiItem>
     }
 }
 
-class ASApiItem extends vscode.TreeItem
+class CScriptApiItem extends vscode.TreeItem
 {
     type : string;
     data : any;
 }
 
 
-class ASConfigurationProvider implements vscode.DebugConfigurationProvider {
+class CScriptConfigurationProvider implements vscode.DebugConfigurationProvider {
 
     private _server?: Net.Server;
     private _config?: DebugConfiguration;
@@ -428,10 +428,10 @@ class ASConfigurationProvider implements vscode.DebugConfigurationProvider {
         if (!config.type && !config.request && !config.name)
         {
             const editor = vscode.window.activeTextEditor;
-            if (editor && editor.document.languageId === 'angelscript' )
+            if (editor && editor.document.languageId === 'cscript' )
             {
-                config.type = 'angelscript';
-                config.name = 'Debug Angelscript';
+                config.type = 'cscript';
+                config.name = 'Debug CScript';
                 config.request = 'launch';
                 config.stopOnEntry = true;
             }
@@ -445,7 +445,7 @@ class ASConfigurationProvider implements vscode.DebugConfigurationProvider {
         if (!this._server || (this._server && (port != this._config.port || hostname != this._config.hostname))) {
             // start listening on a random port
             this._server = Net.createServer(socket => {
-                const session = new ASDebugSession();
+                const session = new CScriptDebugSession();
                 session.setRunAsServer(true);
 
                 if (port !== undefined && port > 0)
@@ -456,7 +456,7 @@ class ASConfigurationProvider implements vscode.DebugConfigurationProvider {
                 else
                 {
                     // Get the port from the workspace configuration
-                    session.port = vscode.workspace.getConfiguration("UnrealAngelscript").get("unrealConnectionPort");
+                    session.port = vscode.workspace.getConfiguration("CScript").get("unrealConnectionPort");
                 }
 
                 if (hostname !== undefined)
@@ -482,7 +482,7 @@ class ASConfigurationProvider implements vscode.DebugConfigurationProvider {
     }
 }
 
-class ASEvaluateableExpressionProvider implements vscode.EvaluatableExpressionProvider
+class CScriptEvaluateableExpressionProvider implements vscode.EvaluatableExpressionProvider
 {
     provideEvaluatableExpression(document: TextDocument, position: vscode.Position, token: CancellationToken): ProviderResult<vscode.EvaluatableExpression>
     {

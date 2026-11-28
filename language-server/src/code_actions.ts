@@ -1,6 +1,6 @@
 import { CodeAction, CodeActionKind, Command, Diagnostic, Position, Range, WorkspaceEdit, TextEdit, SymbolTag, LSPObject } from "vscode-languageserver-types";
 import * as typedb from "./database";
-import * as scriptfiles from "./as_parser";
+import * as scriptfiles from "./cscript_parser";
 import * as scriptsymbols from "./symbols";
 import * as completion from "./parsed_completion";
 import { AllowCreateBlueprintForClass } from "./code_lenses";
@@ -10,9 +10,9 @@ class CodeActionContext
     range_start : number;
     range_end : number;
 
-    module : scriptfiles.ASModule;
-    scope : scriptfiles.ASScope;
-    statement : scriptfiles.ASStatement;
+    module : scriptfiles.CScriptModule;
+    scope : scriptfiles.CScriptScope;
+    statement : scriptfiles.CScriptStatement;
 
     diagnostics : Array<Diagnostic>;
     actions : Array<CodeAction>;
@@ -21,7 +21,7 @@ class CodeActionContext
     last_symbol : number = 0;
 };
 
-export function GetCodeActions(asmodule : scriptfiles.ASModule, range : Range, diagnostics : Array<Diagnostic>) : Array<CodeAction>
+export function GetCodeActions(asmodule : scriptfiles.CScriptModule, range : Range, diagnostics : Array<Diagnostic>) : Array<CodeAction>
 {
     let context = new CodeActionContext();
     context.module = asmodule;
@@ -90,7 +90,7 @@ export function GetCodeActions(asmodule : scriptfiles.ASModule, range : Range, d
     AddGenerateMethodActions(context);
 
     // Hazelight-specific code actions
-    if (scriptfiles.GetScriptSettings().useAngelscriptHaze)
+    if (scriptfiles.GetScriptSettings().useCScriptHaze)
     {
         AddGenerateParamsStructActions(context);
     }
@@ -98,7 +98,7 @@ export function GetCodeActions(asmodule : scriptfiles.ASModule, range : Range, d
     return context.actions;
 }
 
-export function ResolveCodeAction(asmodule : scriptfiles.ASModule, action : CodeAction, data : any) : CodeAction
+export function ResolveCodeAction(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any) : CodeAction
 {
     if (data.type == "delegateBind")
         ResolveGenerateDelegateFunctionAction(asmodule, action, data);
@@ -136,7 +136,7 @@ function AddGenerateDelegateFunctionActions(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.QuickFix,
                 title: "Generate Method: "+data.name+"()",
-                source: "angelscript",
+                source: "cscript",
                 diagnostics: [diag],
                 isPreferred: true,
                 data: {
@@ -207,7 +207,7 @@ function AddGenerateDelegateFunctionActions(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.QuickFix,
                 title: "Generate Method: "+funcName+"()",
-                source: "angelscript",
+                source: "cscript",
                 isPreferred: true,
                 data: {
                     uri: context.module.uri,
@@ -223,7 +223,7 @@ function AddGenerateDelegateFunctionActions(context : CodeActionContext)
     }
 }
 
-function ResolveGenerateDelegateFunctionAction(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveGenerateDelegateFunctionAction(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let delegateType = typedb.GetTypeByName(data.delegate);
     if (!delegateType)
@@ -338,7 +338,7 @@ function GenerateMethodHeaderString(prefix : string, indent : string, name : str
     return snippet;
 }
 
-function FindInsertPositionForGeneratedDelegateBind(asmodule : scriptfiles.ASModule, bindPosition : Position) : [Position, string, string, string]
+function FindInsertPositionForGeneratedDelegateBind(asmodule : scriptfiles.CScriptModule, bindPosition : Position) : [Position, string, string, string]
 {
     let offset = asmodule.getOffset(bindPosition);
     let curScope = asmodule.getScopeAt(offset);
@@ -404,7 +404,7 @@ function FindInsertPositionForGeneratedDelegateBind(asmodule : scriptfiles.ASMod
         return FindInsertPositionForGeneratedMethod(asmodule, bindPosition);
 }
 
-function FindInsertPositionForGeneratedMethod(asmodule : scriptfiles.ASModule, afterPosition : Position) : [Position, string, string, string]
+function FindInsertPositionForGeneratedMethod(asmodule : scriptfiles.CScriptModule, afterPosition : Position) : [Position, string, string, string]
 {
     let offset = asmodule.getOffset(afterPosition);
     let curScope = asmodule.getScopeAt(offset);
@@ -474,7 +474,7 @@ function FindInsertPositionForGeneratedMethod(asmodule : scriptfiles.ASModule, a
 
         let scopeStartPos = asmodule.getPosition(startOffset);
         let checkStartPos = scopeStartPos;
-        if (subscope.element_head instanceof scriptfiles.ASStatement)
+        if (subscope.element_head instanceof scriptfiles.CScriptStatement)
             checkStartPos = asmodule.getPosition(subscope.element_head.start_offset);
         else if (!subscope.element_head)
             checkStartPos = asmodule.getPosition(subscope.end_offset);
@@ -502,12 +502,12 @@ function AddMethodOverrideSnippets(context : CodeActionContext)
         return;
 
     let validScope = false;
-    if (context.scope.scopetype == scriptfiles.ASScopeType.Class)
+    if (context.scope.scopetype == scriptfiles.CScriptScopeType.Class)
     {
         validScope = true;
     }
     // If we're inside the actual function declaration that's fine too
-    else if (context.scope.scopetype == scriptfiles.ASScopeType.Function)
+    else if (context.scope.scopetype == scriptfiles.CScriptScopeType.Function)
     {
         if (context.statement && context.statement.ast && context.statement.ast.type == scriptfiles.node_types.FunctionDecl)
         {
@@ -551,7 +551,7 @@ function AddMethodOverrideSnippets(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.Refactor,
             title: "Override: "+method.name+"()",
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "methodOverride",
@@ -573,12 +573,12 @@ function AddCreateBlueprintActions(context : CodeActionContext)
         return;
 
     let validScope = false;
-    if (context.scope.scopetype == scriptfiles.ASScopeType.Class)
+    if (context.scope.scopetype == scriptfiles.CScriptScopeType.Class)
     {
         validScope = true;
     }
     // If we're inside the actual function declaration that's fine too
-    else if (context.scope.scopetype == scriptfiles.ASScopeType.Function)
+    else if (context.scope.scopetype == scriptfiles.CScriptScopeType.Function)
     {
         if (context.statement && context.statement.ast && context.statement.ast.type == scriptfiles.node_types.FunctionDecl)
         {
@@ -597,10 +597,10 @@ function AddCreateBlueprintActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.Empty,
             title: title,
-            source: "angelscript",
+            source: "cscript",
             command: {
                 title: title,
-                command: "angelscript.saveAndCreateBlueprint",
+                command: "cscript.saveAndCreateBlueprint",
                 arguments: [context.module.uri, typeOfScope.name],
             }
         });
@@ -608,7 +608,7 @@ function AddCreateBlueprintActions(context : CodeActionContext)
 }
 
 
-function ResolveMethodOverrideSnippet(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveMethodOverrideSnippet(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let insideType = typedb.GetTypeByName(data.inside);
     if (!insideType)
@@ -677,7 +677,7 @@ function ResolveMethodOverrideSnippet(asmodule : scriptfiles.ASModule, action : 
     ];
 }
 
-function GetTypeFromExpressionIgnoreNullptr(scope : scriptfiles.ASScope, node : any) : typedb.DBType
+function GetTypeFromExpressionIgnoreNullptr(scope : scriptfiles.CScriptScope, node : any) : typedb.DBType
 {
     if (node && node.type == scriptfiles.node_types.ConstNullptr)
         return null;
@@ -764,7 +764,7 @@ function AddCastHelpers(context : CodeActionContext)
     context.actions.push(<CodeAction> {
         kind: CodeActionKind.QuickFix,
         title: "Cast to "+leftType.name,
-        source: "angelscript",
+        source: "cscript",
         data: {
             uri: context.module.uri,
             type: "addCast",
@@ -774,7 +774,7 @@ function AddCastHelpers(context : CodeActionContext)
     });
 }
 
-function ResolveCastHelper(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveCastHelper(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let offset = asmodule.getOffset(data.position);
     let scope = asmodule.getScopeAt(offset);
@@ -841,7 +841,7 @@ function AddSuperCallHelper(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.QuickFix,
                 title: "Add call to Super::"+data.name+"(...)",
-                source: "angelscript",
+                source: "cscript",
                 diagnostics: [diag],
                 isPreferred: true,
                 data: {
@@ -856,7 +856,7 @@ function AddSuperCallHelper(context : CodeActionContext)
     }
 }
 
-function ResolveSuperCallHelper(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveSuperCallHelper(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let offset = asmodule.getOffset(data.position);
     let scope = asmodule.getScopeAt(offset)
@@ -902,7 +902,7 @@ function ResolveSuperCallHelper(asmodule : scriptfiles.ASModule, action : CodeAc
     ];
 }
 
-function FindInsertPositionFunctionStart(scope : scriptfiles.ASScope) : [Position, string, string, string]
+function FindInsertPositionFunctionStart(scope : scriptfiles.CScriptScope) : [Position, string, string, string]
 {
     let indent : string = null;
     let prefix : string = "";
@@ -985,7 +985,7 @@ function AddAutoActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.QuickFix,
             title: "Change auto to "+dbtype.getDisplayName(),
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "materializeAuto",
@@ -1005,9 +1005,9 @@ function AddAutoActions(context : CodeActionContext)
     }
 }
 
-function ResolveAutoAction(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveAutoAction(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
-    let symbol = data.symbol as scriptfiles.ASSemanticSymbol;
+    let symbol = data.symbol as scriptfiles.CScriptSemanticSymbol;
     let typename = data.typename;
 
     action.edit = <WorkspaceEdit> {};
@@ -1076,7 +1076,7 @@ function AddVariablePromotionHelper(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.RefactorRewrite,
             title: `Promote ${variableName} to member variable`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "variablePromotion",
@@ -1125,7 +1125,7 @@ function AddVariablePromotionHelper(context : CodeActionContext)
                     context.actions.push(<CodeAction> {
                         kind: CodeActionKind.RefactorRewrite,
                         title: `Promote ${variableName} to member variable`,
-                        source: "angelscript",
+                        source: "cscript",
                         data: {
                             uri: context.module.uri,
                             type: "variablePromotion",
@@ -1185,7 +1185,7 @@ function AddConditionVariablePromotionHelper(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.RefactorRewrite,
                 title: `Promote ${variableName} to boolean member variable`,
-                source: "angelscript",
+                source: "cscript",
                 data: {
                     uri: context.module.uri,
                     type: "variablePromotion",
@@ -1198,7 +1198,7 @@ function AddConditionVariablePromotionHelper(context : CodeActionContext)
     }
 }
 
-function FindInsertPositionForGeneratedMemberVariable(asmodule : scriptfiles.ASModule, classScope : scriptfiles.ASScope, anchor_offset : number = -1) : [Position, string]
+function FindInsertPositionForGeneratedMemberVariable(asmodule : scriptfiles.CScriptModule, classScope : scriptfiles.CScriptScope, anchor_offset : number = -1) : [Position, string]
 {
     let indent : string = null;
     let prefix : string = "";
@@ -1323,7 +1323,7 @@ function FindInsertPositionForGeneratedMemberVariable(asmodule : scriptfiles.ASM
     return [afterPos, indent];
 }
 
-function ResolveVariablePromotionHelper(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveVariablePromotionHelper(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let variableName : string = data.variableName;
     let variableType : string = data.variableType;
@@ -1385,7 +1385,7 @@ function AddMacroActions(context : CodeActionContext)
                 context.actions.push(<CodeAction> {
                     kind: CodeActionKind.QuickFix,
                     title: `Add UFUNCTION(BlueprintOverride)`,
-                    source: "angelscript",
+                    source: "cscript",
                     data: {
                         uri: context.module.uri,
                         type: "insertMacro",
@@ -1407,7 +1407,7 @@ function AddMacroActions(context : CodeActionContext)
                         context.actions.push(<CodeAction> {
                             kind: CodeActionKind.QuickFix,
                             title: `Add UFUNCTION(BlueprintPure)`,
-                            source: "angelscript",
+                            source: "cscript",
                             data: {
                                 uri: context.module.uri,
                                 type: "insertMacro",
@@ -1421,7 +1421,7 @@ function AddMacroActions(context : CodeActionContext)
                 context.actions.push(<CodeAction> {
                     kind: CodeActionKind.QuickFix,
                     title: `Add UFUNCTION()`,
-                    source: "angelscript",
+                    source: "cscript",
                     data: {
                         uri: context.module.uri,
                         type: "insertMacro",
@@ -1436,7 +1436,7 @@ function AddMacroActions(context : CodeActionContext)
         && context.statement.ast.name
         && !context.statement.ast.macro)
     {
-        if (dbType && context.scope.scopetype == scriptfiles.ASScopeType.Class)
+        if (dbType && context.scope.scopetype == scriptfiles.CScriptScopeType.Class)
         {
             let variableName = context.statement.ast.name.value;
             let varType = typedb.LookupType(context.scope.getNamespace(), context.statement.ast.typename.value);
@@ -1452,7 +1452,7 @@ function AddMacroActions(context : CodeActionContext)
                 context.actions.push(<CodeAction> {
                     kind: CodeActionKind.QuickFix,
                     title: `Add UPROPERTY(DefaultComponent)`,
-                    source: "angelscript",
+                    source: "cscript",
                     data: {
                         uri: context.module.uri,
                         type: "insertMacro",
@@ -1469,7 +1469,7 @@ function AddMacroActions(context : CodeActionContext)
                     context.actions.push(<CodeAction> {
                         kind: CodeActionKind.QuickFix,
                         title: `Add UPROPERTY(BindWidget)`,
-                        source: "angelscript",
+                        source: "cscript",
                         data: {
                             uri: context.module.uri,
                             type: "insertMacro",
@@ -1480,7 +1480,7 @@ function AddMacroActions(context : CodeActionContext)
                     context.actions.push(<CodeAction> {
                         kind: CodeActionKind.QuickFix,
                         title: `Add UPROPERTY(BindWidgetOptional)`,
-                        source: "angelscript",
+                        source: "cscript",
                         data: {
                             uri: context.module.uri,
                             type: "insertMacro",
@@ -1495,7 +1495,7 @@ function AddMacroActions(context : CodeActionContext)
                     context.actions.push(<CodeAction> {
                         kind: CodeActionKind.QuickFix,
                         title: `Add UPROPERTY(BindWidgetAnim)`,
-                        source: "angelscript",
+                        source: "cscript",
                         data: {
                             uri: context.module.uri,
                             type: "insertMacro",
@@ -1509,7 +1509,7 @@ function AddMacroActions(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.QuickFix,
                 title: `Add UPROPERTY()`,
-                source: "angelscript",
+                source: "cscript",
                 data: {
                     uri: context.module.uri,
                     type: "insertMacro",
@@ -1523,7 +1523,7 @@ function AddMacroActions(context : CodeActionContext)
                 context.actions.push(<CodeAction> {
                     kind: CodeActionKind.QuickFix,
                     title: `Add UPROPERTY(EditAnywhere)`,
-                    source: "angelscript",
+                    source: "cscript",
                     data: {
                         uri: context.module.uri,
                         type: "insertMacro",
@@ -1541,7 +1541,7 @@ function AddMacroActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.QuickFix,
             title: `Add UCLASS()`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "insertMacro",
@@ -1552,7 +1552,7 @@ function AddMacroActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.QuickFix,
             title: `Add UCLASS(Abstract)`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "insertMacro",
@@ -1568,7 +1568,7 @@ function AddMacroActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.QuickFix,
             title: `Add USTRUCT()`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "insertMacro",
@@ -1584,7 +1584,7 @@ function AddMacroActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.QuickFix,
             title: `Add UENUM()`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "insertMacro",
@@ -1595,7 +1595,7 @@ function AddMacroActions(context : CodeActionContext)
     }
 }
 
-function GetIndentFromLineAtOffset(asmodule : scriptfiles.ASModule, position : number)
+function GetIndentFromLineAtOffset(asmodule : scriptfiles.CScriptModule, position : number)
 {
     let indent = "";
     let textpos = asmodule.getPosition(position);
@@ -1613,7 +1613,7 @@ function GetIndentFromLineAtOffset(asmodule : scriptfiles.ASModule, position : n
     return indent;
 }
 
-function ResolveInsertMacro(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveInsertMacro(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let position : number = data.position;
     let macro : string = data.macro;
@@ -1658,18 +1658,18 @@ function AddSwitchCaseActions(context : CodeActionContext)
         return;
 
     // Ensure that this is a switch scope
-    let switchBlock : scriptfiles.ASScope = null;
-    let switchStatement : scriptfiles.ASStatement = null;
+    let switchBlock : scriptfiles.CScriptScope = null;
+    let switchStatement : scriptfiles.CScriptStatement = null;
 
     if (context.statement && context.statement.ast && context.statement.ast.type == scriptfiles.node_types.SwitchStatement)
     {
-        if (context.statement.next && context.statement.next instanceof scriptfiles.ASScope)
+        if (context.statement.next && context.statement.next instanceof scriptfiles.CScriptScope)
         {
             switchStatement = context.statement;
             switchBlock = context.statement.next;
         }
     }
-    else if (context.scope.previous && context.scope.previous instanceof scriptfiles.ASStatement)
+    else if (context.scope.previous && context.scope.previous instanceof scriptfiles.CScriptStatement)
     {
         if (context.scope.previous.ast && context.scope.previous.ast.type == scriptfiles.node_types.SwitchStatement)
         {
@@ -1692,7 +1692,7 @@ function AddSwitchCaseActions(context : CodeActionContext)
 
     // Find all cases that are implemented
     let implementedCases = new Array<string>();
-    let defaultStatement : scriptfiles.ASStatement = null;
+    let defaultStatement : scriptfiles.CScriptStatement = null;
     for (let caseStatement of switchBlock.statements)
     {
         if (!caseStatement || !caseStatement.ast)
@@ -1749,7 +1749,7 @@ function AddSwitchCaseActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.RefactorRewrite,
             title: `Add all missing ${switchOnType.getDisplayName()} cases`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "insertCases",
@@ -1767,7 +1767,7 @@ function AddSwitchCaseActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.RefactorRewrite,
             title: `Add case ${label}`,
-            source: "angelscript",
+            source: "cscript",
             data: {
                 uri: context.module.uri,
                 type: "insertCases",
@@ -1781,17 +1781,17 @@ function AddSwitchCaseActions(context : CodeActionContext)
 }
 
 
-function ResolveInsertCases(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveInsertCases(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let switchStatement = asmodule.getStatementAt(data.switchPosition);
     if (!switchStatement)
         return;
     if (!switchStatement.next)
         return;
-    if (!(switchStatement.next instanceof scriptfiles.ASScope))
+    if (!(switchStatement.next instanceof scriptfiles.CScriptScope))
         return;
 
-    let switchScope : scriptfiles.ASScope = switchStatement.next;
+    let switchScope : scriptfiles.CScriptScope = switchStatement.next;
     if (!switchScope)
         return;
 
@@ -1822,14 +1822,14 @@ function ResolveInsertCases(asmodule : scriptfiles.ASModule, action : CodeAction
 
         while (lastElement)
         {
-            if (lastElement instanceof scriptfiles.ASScope)
+            if (lastElement instanceof scriptfiles.CScriptScope)
             {
                 insertPosition = asmodule.getPosition(lastElement.end_offset);
                 insertPosition.line += 1;
                 insertPosition.character = 0;
                 break;
             }
-            else if (lastElement instanceof scriptfiles.ASStatement)
+            else if (lastElement instanceof scriptfiles.CScriptStatement)
             {
                 if (lastElement && lastElement.ast)
                 {
@@ -1873,7 +1873,7 @@ function ResolveInsertCases(asmodule : scriptfiles.ASModule, action : CodeAction
     ];
 }
 
-export function GetIndentForStatement(statement : scriptfiles.ASStatement) : string
+export function GetIndentForStatement(statement : scriptfiles.CScriptStatement) : string
 {
     let indent : string = null;
     let lines = statement.content.split("\n");
@@ -1909,7 +1909,7 @@ export function GetIndentForStatement(statement : scriptfiles.ASStatement) : str
     return indent;
 }
 
-export function GetIndentForBlock(scope : scriptfiles.ASScope) : string
+export function GetIndentForBlock(scope : scriptfiles.CScriptScope) : string
 {
     if (scope.statements.length != 0 && scope.statements[0])
     {
@@ -1924,7 +1924,7 @@ export function GetIndentForBlock(scope : scriptfiles.ASScope) : string
     }
     else
     {
-        if (scope.previous && scope.previous instanceof scriptfiles.ASStatement)
+        if (scope.previous && scope.previous instanceof scriptfiles.CScriptStatement)
         {
             let statementIndent = GetIndentForStatement(scope.previous);
             if (statementIndent != null)
@@ -2061,7 +2061,7 @@ function AddGenerateMethodActions(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.RefactorExtract,
                 title: `Generate method: ${returnType} ${functionName}(${args})`,
-                source: "angelscript",
+                source: "cscript",
                 data: {
                     uri: context.module.uri,
                     type: "methodFromUsage",
@@ -2079,7 +2079,7 @@ function AddGenerateMethodActions(context : CodeActionContext)
             context.actions.push(<CodeAction> {
                 kind: CodeActionKind.RefactorExtract,
                 title: `Generate method: ${returnType} ${functionName}(${args}) const`,
-                source: "angelscript",
+                source: "cscript",
                 data: {
                     uri: context.module.uri,
                     type: "methodFromUsage",
@@ -2094,7 +2094,7 @@ function AddGenerateMethodActions(context : CodeActionContext)
     }
 }
 
-function FindMemberFunctionCallNodes(node : any, statement : scriptfiles.ASStatement, callNodes : Array<any>)
+function FindMemberFunctionCallNodes(node : any, statement : scriptfiles.CScriptStatement, callNodes : Array<any>)
 {
     if (!node)
         return;
@@ -2146,7 +2146,7 @@ function FindUsableIdentifierInExpression(node : any) : string
     return null;
 }
 
-function ResolveGenerateMethod(asmodule : scriptfiles.ASModule, action : CodeAction, data : any)
+function ResolveGenerateMethod(asmodule : scriptfiles.CScriptModule, action : CodeAction, data : any)
 {
     let [insertPosition, indent, prefix, suffix] = FindInsertPositionForGeneratedMethod(asmodule, data.position);
     let snippet = prefix;
@@ -2173,7 +2173,7 @@ function AddGenerateParamsStructActions(context : CodeActionContext)
     if (!dbtype || !dbtype.inheritsFrom("UHazeCapability"))
         return;
 
-    if (context.scope.scopetype != scriptfiles.ASScopeType.Function)
+    if (context.scope.scopetype != scriptfiles.CScriptScopeType.Function)
         return;
     if (!context.statement.ast || context.statement.ast.type != scriptfiles.node_types.FunctionDecl)
         return;
@@ -2187,7 +2187,7 @@ function AddGenerateParamsStructActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.Refactor,
             title: "Create ActivationParameters for Capability",
-            source: "angelscript",
+            source: "cscript",
             isPreferred: true,
             data: {
                 uri: context.module.uri,
@@ -2201,7 +2201,7 @@ function AddGenerateParamsStructActions(context : CodeActionContext)
         context.actions.push(<CodeAction> {
             kind: CodeActionKind.Refactor,
             title: "Create DeactivationParameters for Capability",
-            source: "angelscript",
+            source: "cscript",
             isPreferred: true,
             data: {
                 uri: context.module.uri,
@@ -2212,7 +2212,7 @@ function AddGenerateParamsStructActions(context : CodeActionContext)
     }
 }
 
-function GetInsertPositionBeforeScope(scope : scriptfiles.ASScope) : Position
+function GetInsertPositionBeforeScope(scope : scriptfiles.CScriptScope) : Position
 {
     let offset = scope.start_offset;
     while (offset < scope.module.content.length)
@@ -2226,7 +2226,7 @@ function GetInsertPositionBeforeScope(scope : scriptfiles.ASScope) : Position
     return scope.module.getPosition(offset);
 }
 
-function ResolveCreateActivationParameters(asmodule: scriptfiles.ASModule, action: CodeAction, data: any)
+function ResolveCreateActivationParameters(asmodule: scriptfiles.CScriptModule, action: CodeAction, data: any)
 {
     let className = data.inClass as string;
     let structName = className;
@@ -2282,7 +2282,7 @@ function ResolveCreateActivationParameters(asmodule: scriptfiles.ASModule, actio
     }
 }
 
-function ResolveCreateDeactivationParameters(asmodule: scriptfiles.ASModule, action: CodeAction, data: any)
+function ResolveCreateDeactivationParameters(asmodule: scriptfiles.CScriptModule, action: CodeAction, data: any)
 {
     let className = data.inClass as string;
     let structName = className;
